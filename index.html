@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Jornada">
-<meta name="description" content="Diário de tratamento: peso, vitaminas, atividade, refeições, consultas e evolução.">
+<meta name="description" content="Diário de tratamento: peso, vitaminas, atividade, consultas e registros.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -453,7 +453,6 @@ function viewHoje(){
   if(!total) h+='<p class="small muted">Nada para hoje. Adicione vitaminas e atividades no Perfil.</p>';
   h+='<details'+(S.ui.symOpen?' open':'')+' id="symd"><summary>Sintomas e anotação'+(c.symptoms.length||c.note?' <span class="pill">'+(c.symptoms.length?c.symptoms.length+" marcado"+(c.symptoms.length>1?"s":""):"anotado")+'</span>':'')+'</summary><div class="stack" style="gap:10px;margin-top:10px"><div class="chips">'+SYMPTOMS.map(s=>'<button class="chip" data-act="sym" data-v="'+esc(s)+'" aria-pressed="'+(c.symptoms.includes(s))+'">'+esc(s)+'</button>').join("")+'</div>';
   h+='<textarea id="note" aria-label="Anotação do dia" placeholder="Como foi o dia…">'+esc(c.note)+'</textarea><div><button class="sm" data-act="save-note">Salvar anotação</button></div></div></details></div>';
-  h+=mealCard(d);
   // rest / sick message
   const st=Object.values(c.act||{}).map(x=>x.status);
   const m2=st.includes("sick")?SICK_MSG:st.includes("rest")?REST_MSG:null;
@@ -667,7 +666,7 @@ function viewCorpo(){
 const MEALS=[["cafe","Café da manhã"],["lanche1","Lanche da manhã"],["almoco","Almoço"],["lanche2","Lanche da tarde"],["jantar","Jantar"],["ceia","Ceia"]];
 const mealName=k=>(MEALS.find(m=>m[0]===k)||[,"Refeição"])[1];
 function defaultMeal(){ const h=new Date().getHours(); return h<10?"cafe":h<12?"lanche1":h<15?"almoco":h<18?"lanche2":h<21?"jantar":"ceia"; }
-function mealsOf(d){ const o=MEALS.map(m=>m[0]); return byPrefix("m_").filter(m=>m.date===d).sort((a,b)=>o.indexOf(a.type)-o.indexOf(b.type)); }
+function mealsOf(d){ return []; const o=MEALS.map(m=>m[0]); return byPrefix("m_").filter(m=>m.date===d).sort((a,b)=>o.indexOf(a.type)-o.indexOf(b.type)); }
 function sumItems(items){ return (items||[]).reduce((t,i)=>({kcal:t.kcal+(+i.kcal||0),protein:t.protein+(+i.protein||0),carbs:t.carbs+(+i.carbs||0),fat:t.fat+(+i.fat||0)}),{kcal:0,protein:0,carbs:0,fat:0}); }
 const r0=n=>String(Math.round(n));
 function macroTiles(t){ return '<div class="tiles mini4">'+[["kcal",r0(t.kcal),"kcal"],["P",r0(t.protein)+" g","proteína"],["C",r0(t.carbs)+" g","carboidrato"],["G",r0(t.fat)+" g","gordura"]].map(([,v,l])=>'<div class="tile" style="align-items:center"><b class="big" style="font-size:19px">'+v+'</b><span class="small muted">'+l+'</span></div>').join("")+'</div>'; }
