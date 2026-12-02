@@ -145,6 +145,7 @@ button.ghost{background:transparent}
 .chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);box-shadow:0 0 12px -4px var(--neon)}
 .big{color:var(--fg)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.tile[data-freq="monthly"] .only-daily,.tile[data-freq="daily"] .only-monthly{display:none!important}
 .tile{background:var(--glass-2);border:1px solid var(--glass-line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;text-align:left;min-width:0;color:var(--fg)}
 .tile .t-name{font-weight:600;overflow-wrap:break-word;hyphens:auto;min-width:0}
 .tiles.wide{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
@@ -250,8 +251,8 @@ const SUGGEST = {
     {name:"Citrato de cálcio",freq:"daily",times:["14:00","21:00"]},
     {name:"Vitamina D",freq:"daily",times:["08:00"]},
     {name:"Vitamina para cabelo",freq:"daily",times:["12:00"]},
-    {name:"Vitamina B12",freq:"monthly",times:["09:00"]},
-    {name:"Ferro",freq:"monthly",times:["09:00"]}
+    {name:"Vitamina B12",freq:"monthly",day:10,times:["08:00"]},
+    {name:"Ferro",freq:"monthly",day:10,times:["08:00"]}
   ],
   caneta:[
     {name:"Proteína (suplemento)",freq:"daily",times:["10:00"]},
@@ -446,7 +447,7 @@ function viewHoje(){
   h+='<div class="card"><div class="row between"><h3>Check-in de hoje</h3><span class="small muted num">'+done+' de '+total+'</span></div>';
   if(sup.length||penDay(p,d)){ h+='<span class="label">Vitaminas'+(penDay(p,d)?' e caneta':'')+'</span><div class="tiles">';
     if(penDay(p,d)){ const pn=pen(p); h+=checkRow("pen","Caneta"+(pn.dose?" "+pn.dose:""),"aplicação",c.pen); }
-    sup.forEach(s=>{ h+=checkRow(s.id,s.name,s.freq==="monthly"?"mensal":(s.times||[]).join(" · "),!!c.taken[s.id]); });
+    sup.forEach(s=>{ h+=checkRow(s.id,s.name,s.freq==="monthly"?"mensal · dia "+monthDay(s):(s.times||[]).join(" · "),!!c.taken[s.id]); });
     h+='</div>'; }
   if(acts.length){ h+='<span class="label">Atividade física</span><div class="tiles">'+acts.map(a=>actTile(a,c)).join("")+'</div>';
     const open=acts.find(a=>a.id===S.ui.actOpen); if(open) h+=actPanel(open,c); }
@@ -489,11 +490,15 @@ const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
 function checkRow(id,name,sub,on){ return '<button class="tile" data-act="take" data-id="'+esc(id)+'" aria-pressed="'+on+'" aria-label="Marcar '+esc(name)+'"><span class="row between"><span class="t-name">'+esc(name)+'</span><span class="mark">'+(on?ICON.check:'')+'</span></span><span class="small muted">'+esc(sub)+'</span></button>'; }
 function remTile(r){ const inner='<span class="label">'+esc(r.tag)+'</span><span class="t-name">'+esc(r.title)+'</span><span class="small'+(r.level?' '+r.level+'-t':' muted')+'">'+esc(r.when)+'</span>'; return r.act?'<button class="tile" data-act="'+r.act+'">'+inner+'</button>':'<div class="tile">'+inner+'</div>'; }
 function penDay(p,d){ const t=pen(p); return !!t && t.injDay!==undefined && t.injDay!=="" && pd(d).getDay()===Number(t.injDay); }
-function monthlyDue(s,d){ const l=lastTaken(s.id); return !l || diffDays(l,d)>=28; }
+function monthDay(s){ const n=parseInt(s.day,10); return n>=1&&n<=31?n:1; }
+// day of the month this supplement is due in the month of date d (clamped to the month's last day)
+function dueInMonth(s,d){ const x=pd(d), last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate(); return d.slice(0,8)+String(Math.min(monthDay(s),last)).padStart(2,"0"); }
+function monthlyDue(s,d){ return dueInMonth(s,d)===d; }
+function nextMonthlyDue(s,d){ const t=dueInMonth(s,d); if(t>=d) return t; const x=pd(d), n=new Date(x.getFullYear(),x.getMonth()+1,1); const nd=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-01"; return dueInMonth(s,nd); }
 const inDays = n => n===0?"hoje":n===1?"amanhã":"em "+n+" dias";
 function reminders(p,d){
   const r=[];
-  (p.supplements||[]).filter(s=>s.freq==="monthly"&&s.remind!==false).forEach(s=>{ const l=lastTaken(s.id); if(!l) r.push({tag:"Vitamina",title:s.name,when:"sem registro",level:"warn"}); else { const due=addDays(l,30), left=diffDays(d,due); if(left<=3) r.push({tag:"Vitamina",title:s.name,when:left<0?"atrasada":inDays(left),level:left<0?"bad":"warn"}); } });
+  (p.supplements||[]).filter(s=>s.freq==="monthly"&&s.remind!==false).forEach(s=>{ const due=nextMonthlyDue(s,d), left=diffDays(d,due), c0=get("c_"+d); if(left===0 && c0&&c0.taken&&c0.taken[s.id]) return; if(left<=3) r.push({tag:"Vitamina",title:s.name,when:left===0?"hoje às 8h":inDays(left),level:left===0?"warn":""}); });
   const every=Number(p.photoEvery||30), ev=evols(), lastE=ev[0]&&ev[0].date;
   if(!lastE) r.push({tag:"Registros",title:"Fotos e medidas",when:"primeiro registro",act:"go-corpo"});
   else { const left=diffDays(d,addDays(lastE,every)); if(left<=3) r.push({tag:"Registros",title:"Fotos e medidas",when:left<=0?"hoje":inDays(left),level:left<=0?"warn":"",act:"go-corpo"}); }
@@ -838,7 +843,7 @@ function viewPerfil(){
   // supplements
   const sups=S.ui.sups||p.supplements||[];
   h+='<div class="card"><div class="row between"><h3>Vitaminas e suplementos</h3><button class="ghost sm" data-act="suggest">Usar lista sugerida</button></div><p class="small muted">Sugestões conforme os seus tratamentos. Ajuste para o que o seu médico indicou.</p><div class="tiles wide">';
-  sups.forEach((s,i)=>{ h+='<div class="tile"><input id="s-name-'+i+'" value="'+esc(s.name)+'" aria-label="Nome" style="font-weight:600"><div class="row"><label class="f">Frequência<select id="s-freq-'+i+'"><option value="daily"'+(s.freq==="daily"?" selected":"")+'>Diário</option><option value="monthly"'+(s.freq==="monthly"?" selected":"")+'>Mensal</option></select></label></div><span class="label">Horários</span><div class="times">'+(s.times||[]).map((t,j)=>'<span class="time"><input type="time" id="s-time-'+i+'-'+j+'" value="'+esc(t)+'" step="300" aria-label="Horário '+(j+1)+'"><button class="ghost sm" data-act="del-time" data-i="'+i+'" data-j="'+j+'" aria-label="Remover horário">×</button></span>').join("")+'<button class="chip" data-act="add-time" data-i="'+i+'">+ horário</button></div><div class="row between"><label class="small row" style="gap:6px"><input type="checkbox" id="s-rem-'+i+'" style="width:auto"'+(s.remind!==false?" checked":"")+'>Lembrete</label><button class="ghost sm danger" data-act="del-sup" data-i="'+i+'" style="padding-inline:4px">Remover</button></div></div>'; });
+  sups.forEach((s,i)=>{ h+='<div class="tile" data-freq="'+(s.freq==="monthly"?"monthly":"daily")+'"><input id="s-name-'+i+'" value="'+esc(s.name)+'" aria-label="Nome" style="font-weight:600"><div class="row"><label class="f">Frequência<select id="s-freq-'+i+'" onchange="this.closest(\'.tile\').dataset.freq=this.value"><option value="daily"'+(s.freq==="daily"?" selected":"")+'>Diário</option><option value="monthly"'+(s.freq==="monthly"?" selected":"")+'>Mensal</option></select></label><label class="f only-monthly">Dia do mês<select id="s-day-'+i+'">'+Array.from({length:31},(_,k)=>'<option value="'+(k+1)+'"'+(monthDay(s)===k+1?" selected":"")+'>'+(k+1)+'</option>').join("")+'</select></label></div><p class="small muted only-monthly">Aparece no check-in só nesse dia, com lembrete às 8h. Em meses mais curtos, vai para o último dia.</p><span class="label only-daily">Horários</span><div class="times only-daily">'+(s.times||[]).map((t,j)=>'<span class="time"><input type="time" id="s-time-'+i+'-'+j+'" value="'+esc(t)+'" step="300" aria-label="Horário '+(j+1)+'"><button class="ghost sm" data-act="del-time" data-i="'+i+'" data-j="'+j+'" aria-label="Remover horário">×</button></span>').join("")+'<button class="chip" data-act="add-time" data-i="'+i+'">+ horário</button></div><div class="row between"><label class="small row" style="gap:6px"><input type="checkbox" id="s-rem-'+i+'" style="width:auto"'+(s.remind!==false?" checked":"")+'>Lembrete</label><button class="ghost sm danger" data-act="del-sup" data-i="'+i+'" style="padding-inline:4px">Remover</button></div></div>'; });
   if(!sups.length) h+='<p class="small muted">Nenhuma ainda. Use a lista sugerida ou adicione.</p>';
   h+='</div><div><button class="sm" data-act="add-sup">Adicionar</button></div></div>';
   const curPal=currentPalette(), curMode=currentMode();
@@ -852,7 +857,7 @@ function viewPerfil(){
 }
 
 // ---------- actions ----------
-function readSups(){ const sups=S.ui.sups||(profile()&&profile().supplements)||[]; return sups.map((s,i)=>{ const n=$("#s-name-"+i); if(!n) return s; return {id:s.id||rid(),name:n.value.trim()||s.name,freq:$("#s-freq-"+i).value,times:[...document.querySelectorAll('[id^="s-time-'+i+'-"]')].map(e=>e.value).filter(v=>/^\d\d:\d\d$/.test(v)).sort(),remind:$("#s-rem-"+i).checked}; }); }
+function readSups(){ const sups=S.ui.sups||(profile()&&profile().supplements)||[]; return sups.map((s,i)=>{ const n=$("#s-name-"+i); if(!n) return s; return {id:s.id||rid(),name:n.value.trim()||s.name,freq:$("#s-freq-"+i).value,day:parseInt(($("#s-day-"+i)||{}).value,10)||monthDay(s),times:[...document.querySelectorAll('[id^="s-time-'+i+'-"]')].map(e=>e.value).filter(v=>/^\d\d:\d\d$/.test(v)).sort(),remind:$("#s-rem-"+i).checked}; }); }
 function readActs(){ const acts=S.ui.acts||activities(profile()); return acts.map((a,i)=>{ const n=$("#x-name-"+i); if(!n) return a; const m=parseInt($("#x-min-"+i).value,10); return Object.assign({},a,{id:a.id||rid(),name:n.value.trim()||a.name,min:isFinite(m)?m:""}); }); }
 function readTreatments(){
   const src=S.ui.tdraft||treatments(profile()); const types=S.ui.ptypes||src.map(t=>t.type);
