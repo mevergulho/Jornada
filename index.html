@@ -193,8 +193,19 @@ input[type="date"],input[type="time"]{min-width:0;max-width:100%;-webkit-appeara
 .panel > label.f,.panel .tile > label.f{flex:none}
 .thumb{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
 .good-t{color:var(--good);font-weight:600}
+.tpick{display:inline-flex;align-items:center;gap:2px;background:var(--glass-2);border:1px solid var(--glass-line);border-radius:14px;padding:2px 6px}
+.tcol{display:flex;flex-direction:column;align-items:center}
+.tpick b,.dpick b{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums;line-height:1.1;min-width:2ch;text-align:center}
+.tpick>span{font-weight:700;font-size:18px;opacity:.6}
+.st-b{background:transparent;border:0;box-shadow:none;color:var(--accent);min-width:40px;min-height:30px;padding:0;font-size:14px;line-height:1;cursor:pointer;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
+.st-b:active{background:var(--surface-2)}
+.dpick{display:inline-flex;align-items:center;gap:6px;background:var(--glass-2);border:1px solid var(--glass-line);border-radius:14px;padding:4px}
+.dpick .st-b{min-width:42px;min-height:40px;font-size:22px;font-weight:600}
+.dpick small{opacity:.7;margin-left:-2px}
+.fx{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.fx>.lb{font-size:13px;color:var(--muted)}
 .times{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.time{display:flex;align-items:center;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding-left:2px}
+.time{display:flex;align-items:center;gap:0}
 .time input{border:0;background:transparent;width:auto;min-width:88px;min-height:38px;padding:6px 8px}
 .time button{padding:4px 8px;font-size:16px;color:var(--muted)}
 </style>
@@ -220,6 +231,18 @@ input[type="date"],input[type="time"]{min-width:0;max-width:100%;-webkit-appeara
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad = n => String(n).padStart(2,"0");
+// time picker: hour and minute steppers (no typing). Value lives in a hidden input with the given id.
+function timePick(id,val,aria){ const ok=/^\d\d:\d\d$/.test(val||""), [hh,mm]=ok?val.split(":"):["--","--"];
+  const up='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>', dn='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const col=(u,v,lbl)=>'<div class="tcol"><button type="button" class="st-b" data-act="step-t" data-for="'+id+'" data-u="'+u+'" data-d="1" aria-label="Mais '+lbl+'">'+up+'</button><b data-show="'+id+'-'+u+'">'+v+'</b><button type="button" class="st-b" data-act="step-t" data-for="'+id+'" data-u="'+u+'" data-d="-1" aria-label="Menos '+lbl+'">'+dn+'</button></div>';
+  return '<span class="tpick" role="group" aria-label="'+esc(aria||"Horário")+'">'+col("h",hh,"uma hora")+'<span>:</span>'+col("m",mm,"cinco minutos")+'<input type="hidden" id="'+id+'" value="'+(ok?val:"")+'"></span>'; }
+// duration picker in minutes, steps of 5
+function durPick(id,val){ const n=parseInt(val,10), ok=isFinite(n)&&n>0;
+  return '<span class="dpick" role="group" aria-label="Duração em minutos"><button type="button" class="st-b" data-act="step-d" data-for="'+id+'" data-d="-5" aria-label="Menos 5 minutos">−</button><b data-show="'+id+'">'+(ok?n:"0")+'</b><small>min</small><button type="button" class="st-b" data-act="step-d" data-for="'+id+'" data-d="5" aria-label="Mais 5 minutos">+</button><input type="hidden" id="'+id+'" value="'+(ok?n:"")+'"></span>'; }
+function stepTime(el){ const inp=document.getElementById(el.dataset.for); if(!inp) return; let [h,m]=(/^\d\d:\d\d$/.test(inp.value)?inp.value:"08:00").split(":").map(Number); const d=Number(el.dataset.d);
+  if(el.dataset.u==="h") h=(h+d+24)%24; else { m=Math.round(m/5)*5+d*5; if(m>=60) m=0; if(m<0) m=55; }
+  inp.value=pad(h)+":"+pad(m); const sh=document.querySelector('[data-show="'+inp.id+'-h"]'), sm=document.querySelector('[data-show="'+inp.id+'-m"]'); if(sh) sh.textContent=pad(h); if(sm) sm.textContent=pad(m); }
+function stepDur(el){ const inp=document.getElementById(el.dataset.for); if(!inp) return; const n=Math.max(0,Math.min(600,(parseInt(inp.value,10)||0)+Number(el.dataset.d))); inp.value=n||""; const sh=document.querySelector('[data-show="'+inp.id+'"]'); if(sh) sh.textContent=n; }
 const iso = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const today = () => iso(new Date());
 const pd = s => new Date(s+"T12:00:00");
@@ -493,7 +516,7 @@ function actPanel(a,c){
     '<button class="chip" data-act="act-status" data-v="sick" aria-pressed="'+(r.status==="sick")+'">Estou doente</button>'+
     '<button class="chip" data-act="act-mode" data-v="other" aria-pressed="'+(mode==="other"||r.status==="other")+'">Outro motivo</button></div>';
   if(mode==="detail"){ const rate=S.ui.actRate!=null?S.ui.actRate:(r.rating||0);
-    h+='<label class="f">Duração (min)<input id="act-min" inputmode="numeric" value="'+esc(r.min||a.min||"")+'"></label><span class="label">Como foi</span><div class="chips">'+[1,2,3,4,5].map(n=>'<button class="chip" data-act="act-rate" data-v="'+n+'" aria-pressed="'+(rate===n)+'">'+RATE[n]+'</button>').join("")+'</div><textarea id="act-note" aria-label="Anotação do treino" placeholder="Anotação (opcional)">'+esc(r.note||"")+'</textarea><div><button class="primary sm" data-act="act-save" data-v="done">Salvar treino</button></div>'; }
+    h+='<div class="fx"><span class="lb">Duração</span>'+durPick("act-min",r.min||a.min||"")+'</div><span class="label">Como foi</span><div class="chips">'+[1,2,3,4,5].map(n=>'<button class="chip" data-act="act-rate" data-v="'+n+'" aria-pressed="'+(rate===n)+'">'+RATE[n]+'</button>').join("")+'</div><textarea id="act-note" aria-label="Anotação do treino" placeholder="Anotação (opcional)">'+esc(r.note||"")+'</textarea><div><button class="primary sm" data-act="act-save" data-v="done">Salvar treino</button></div>'; }
   if(mode==="other") h+='<textarea id="act-note" aria-label="Motivo" placeholder="O que aconteceu hoje? (opcional)">'+esc(r.note||"")+'</textarea><div><button class="primary sm" data-act="act-save" data-v="other">Salvar</button></div>';
   if(r.status) h+='<div><button class="ghost sm danger" style="padding-left:0" data-act="act-clear">Desmarcar</button></div>';
   return h+'</div>';
@@ -824,7 +847,7 @@ function apptForm(a){
   const specs=["Cirurgião","Endocrinologista","Nutricionista","Psicólogo","Clínico geral","Outro"];
   return '<div class="card"><h3>'+(a.who?"Editar consulta":"Nova consulta")+'</h3>'+
   '<div class="row"><label class="f">Profissional<input id="a-who" value="'+esc(a.who||"")+'" placeholder="Dra. Ana"></label><label class="f">Especialidade<select id="a-spec">'+specs.map(s=>'<option'+(a.spec===s?' selected':'')+'>'+s+'</option>').join("")+'</select></label></div>'+
-  '<div class="row"><label class="f">Data marcada<input type="date" id="a-date" value="'+esc(a.date||"")+'"></label><label class="f">Horário<input type="time" id="a-time" value="'+esc(a.time||"")+'"></label></div>'+
+  '<div class="row"><label class="f">Data marcada<input type="date" id="a-date" value="'+esc(a.date||"")+'"></label></div><div class="fx"><span class="lb">Horário</span><div class="row" style="align-items:center">'+timePick("a-time",a.time||"","Horário da consulta")+'<button type="button" class="ghost sm" data-act="clear-t" data-for="a-time">Sem horário</button></div></div>'+
   '<label class="f">Ainda não marcou? Retorno pedido até<input type="date" id="a-return" value="'+esc(a.returnBy||"")+'"></label>'+
   '<label class="f">Anotações<textarea id="a-note" placeholder="O que perguntar, exames para levar…">'+esc(a.note||"")+'</textarea></label>'+
   '<div class="row"><button class="primary" data-act="save-appt" data-id="'+esc(a._id||"")+'">Salvar</button><button data-act="cancel-appt">Cancelar</button>'+(a._id&&!a.done?'<button data-act="done-appt" data-id="'+a._id+'">Já fui</button>':'')+(a._id?'<button class="ghost danger" data-act="del-appt" data-id="'+a._id+'">Apagar</button>':'')+'</div></div>';
@@ -849,13 +872,13 @@ function viewPerfil(){
   // activities
   const acts=S.ui.acts||activities(p);
   h+='<div class="card"><h3>Atividade física</h3><p class="small muted">Aparecem no check-in nos dias marcados. Ajuste, remova ou adicione.</p><div class="tiles wide">';
-  acts.forEach((a,i)=>{ h+='<div class="tile"><input id="x-name-'+i+'" value="'+esc(a.name)+'" aria-label="Atividade" style="font-weight:600"><div class="days">'+["D","S","T","Q","Q","S","S"].map((l,d)=>'<button class="chip" data-act="act-day" data-i="'+i+'" data-d="'+d+'" aria-pressed="'+((a.days||[]).includes(d))+'" aria-label="'+WEEK[d]+'">'+l+'</button>').join("")+'</div><div class="row between"><label class="f" style="flex:0 1 120px">Duração (min)<input id="x-min-'+i+'" inputmode="numeric" value="'+esc(a.min||"")+'"></label><button class="ghost sm danger" data-act="del-act" data-i="'+i+'" style="align-self:flex-end">Remover</button></div></div>'; });
+  acts.forEach((a,i)=>{ h+='<div class="tile"><input id="x-name-'+i+'" value="'+esc(a.name)+'" aria-label="Atividade" style="font-weight:600"><div class="days">'+["D","S","T","Q","Q","S","S"].map((l,d)=>'<button class="chip" data-act="act-day" data-i="'+i+'" data-d="'+d+'" aria-pressed="'+((a.days||[]).includes(d))+'" aria-label="'+WEEK[d]+'">'+l+'</button>').join("")+'</div><div class="row between"><div class="fx"><span class="lb">Duração</span>'+durPick("x-min-"+i,a.min||"")+'</div><button class="ghost sm danger" data-act="del-act" data-i="'+i+'" style="align-self:flex-end">Remover</button></div></div>'; });
   if(!acts.length) h+='<p class="small muted">Nenhuma atividade.</p>';
   h+='</div><div><button class="sm" data-act="add-act">Adicionar atividade</button></div></div>';
   // supplements
   const sups=S.ui.sups||p.supplements||[];
   h+='<div class="card"><div class="row between"><h3>Vitaminas e suplementos</h3><button class="ghost sm" data-act="suggest">Usar lista sugerida</button></div><p class="small muted">Sugestões conforme os seus tratamentos. Ajuste para o que o seu médico indicou.</p><div class="tiles wide">';
-  sups.forEach((s,i)=>{ h+='<div class="tile" data-freq="'+(s.freq==="monthly"?"monthly":"daily")+'"><input id="s-name-'+i+'" value="'+esc(s.name)+'" aria-label="Nome" style="font-weight:600"><div class="row"><label class="f">Frequência<select id="s-freq-'+i+'" onchange="this.closest(\'.tile\').dataset.freq=this.value"><option value="daily"'+(s.freq==="daily"?" selected":"")+'>Diário</option><option value="monthly"'+(s.freq==="monthly"?" selected":"")+'>Mensal</option></select></label><label class="f only-monthly">Dia do mês<select id="s-day-'+i+'">'+Array.from({length:31},(_,k)=>'<option value="'+(k+1)+'"'+(monthDay(s)===k+1?" selected":"")+'>'+(k+1)+'</option>').join("")+'</select></label></div><p class="small muted only-monthly">Aparece no check-in só nesse dia, com lembrete às 8h. Em meses mais curtos, vai para o último dia.</p><span class="label only-daily">Horários</span><div class="times only-daily">'+(s.times||[]).map((t,j)=>'<span class="time"><input type="time" id="s-time-'+i+'-'+j+'" value="'+esc(t)+'" step="300" aria-label="Horário '+(j+1)+'"><button class="ghost sm" data-act="del-time" data-i="'+i+'" data-j="'+j+'" aria-label="Remover horário">×</button></span>').join("")+'<button class="chip" data-act="add-time" data-i="'+i+'">+ horário</button></div><div class="row between"><label class="small row" style="gap:6px"><input type="checkbox" id="s-rem-'+i+'" style="width:auto"'+(s.remind!==false?" checked":"")+'>Lembrete</label><button class="ghost sm danger" data-act="del-sup" data-i="'+i+'" style="padding-inline:4px">Remover</button></div></div>'; });
+  sups.forEach((s,i)=>{ h+='<div class="tile" data-freq="'+(s.freq==="monthly"?"monthly":"daily")+'"><input id="s-name-'+i+'" value="'+esc(s.name)+'" aria-label="Nome" style="font-weight:600"><div class="row"><label class="f">Frequência<select id="s-freq-'+i+'" onchange="this.closest(\'.tile\').dataset.freq=this.value"><option value="daily"'+(s.freq==="daily"?" selected":"")+'>Diário</option><option value="monthly"'+(s.freq==="monthly"?" selected":"")+'>Mensal</option></select></label><label class="f only-monthly">Dia do mês<select id="s-day-'+i+'">'+Array.from({length:31},(_,k)=>'<option value="'+(k+1)+'"'+(monthDay(s)===k+1?" selected":"")+'>'+(k+1)+'</option>').join("")+'</select></label></div><p class="small muted only-monthly">Aparece no check-in só nesse dia, com lembrete às 8h. Em meses mais curtos, vai para o último dia.</p><span class="label only-daily">Horários</span><div class="times only-daily">'+(s.times||[]).map((t,j)=>'<span class="time">'+timePick("s-time-"+i+"-"+j,t,"Horário "+(j+1))+'<button class="ghost sm" data-act="del-time" data-i="'+i+'" data-j="'+j+'" aria-label="Remover horário">×</button></span>').join("")+'<button class="chip" data-act="add-time" data-i="'+i+'">+ horário</button></div><div class="row between"><label class="small row" style="gap:6px"><input type="checkbox" id="s-rem-'+i+'" style="width:auto"'+(s.remind!==false?" checked":"")+'>Lembrete</label><button class="ghost sm danger" data-act="del-sup" data-i="'+i+'" style="padding-inline:4px">Remover</button></div></div>'; });
   if(!sups.length) h+='<p class="small muted">Nenhuma ainda. Use a lista sugerida ou adicione.</p>';
   h+='</div><div><button class="sm" data-act="add-sup">Adicionar</button></div></div>';
   const curPal=currentPalette(), curMode=currentMode();
@@ -904,6 +927,9 @@ const ACT={
   "all-hist":()=>{S.ui.allHist=true;render();},
   "past-toggle":()=>{S.ui.pastForm=!S.ui.pastForm;render();},
   "ci-day":el=>{ S.ui.ciDay=el.dataset.v==="y"?addDays(today(),-1):null; S.ui.actOpen=null; S.ui.actMode=null; render(); },
+  "step-t":el=>stepTime(el),
+  "step-d":el=>stepDur(el),
+  "clear-t":el=>{ const inp=document.getElementById(el.dataset.for); if(!inp) return; inp.value=""; ["h","m"].forEach(u=>{ const x=document.querySelector('[data-show="'+inp.id+'-'+u+'"]'); if(x) x.textContent="--"; }); },
   "take":el=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); const id=el.dataset.id; if(id==="pen") c.pen=!c.pen; else c.taken[id]=!c.taken[id]; if(id==="pen") c.taken.pen=c.pen; put("c_"+d,c); },
   "sym":el=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))), v=el.dataset.v; c.symptoms=c.symptoms.includes(v)?c.symptoms.filter(s=>s!==v):c.symptoms.concat(v); put("c_"+d,c); },
   "save-note":()=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); c.note=$("#note").value; put("c_"+d,c); toast("Anotação salva."); },
@@ -960,7 +986,7 @@ const ACT={
   "act-open":el=>{ const id=el.dataset.id; S.ui.actOpen=S.ui.actOpen===id?null:id; S.ui.actMode=null; S.ui.actRate=null; render(); },
   "act-close":()=>{ S.ui.actOpen=null; S.ui.actMode=null; render(); },
   "act-mode":el=>{ S.ui.actMode=el.dataset.v; S.ui.actRate=null; render(); },
-  "act-rate":el=>{ S.ui.actRate=Number(el.dataset.v); const m=$("#act-min"), n=$("#act-note"); const mv=m&&m.value, nv=n&&n.value; render(); if($("#act-min")) $("#act-min").value=mv; if($("#act-note")) $("#act-note").value=nv; },
+  "act-rate":el=>{ S.ui.actRate=Number(el.dataset.v); const m=$("#act-min"), n=$("#act-note"); const mv=m&&m.value, nv=n&&n.value; render(); if($("#act-min")){ $("#act-min").value=mv; const sh=document.querySelector('[data-show="act-min"]'); if(sh) sh.textContent=mv||0; } if($("#act-note")) $("#act-note").value=nv; },
   "act-quick":()=>saveAct({status:"done"},"Treino marcado como feito."),
   "act-status":el=>saveAct({status:el.dataset.v},el.dataset.v==="rest"?"Dia de descanso registrado.":"Registrado. Melhoras!"),
   "act-save":el=>{ const r={status:el.dataset.v}; const m=$("#act-min"), n=$("#act-note"); if(m){ const x=parseInt(m.value,10); if(isFinite(x)) r.min=x; } if(S.ui.actRate) r.rating=S.ui.actRate; if(n&&n.value.trim()) r.note=n.value.trim(); saveAct(r,"Treino salvo."); },
