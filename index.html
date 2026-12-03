@@ -440,29 +440,41 @@ function viewHoje(){
   h+='<div><button class="ghost sm" style="padding-left:0" data-act="past-toggle">'+(S.ui.pastForm?"Fechar":"Adicionar peso de outro dia")+'</button></div></div>';
   const an=anniv(p,d);
   if(an && an.left===0){ const mv=last?moved(p,last.kg):0; h+='<div class="msg"><span class="label">Aniversário da jornada</span><b style="font-family:var(--display);font-size:18px">Hoje você completa '+esc(annivLabel(an.months))+' de jornada.</b>'+(mv>0?'<span>Já são '+kg(mv)+' kg '+(isGain(p)?"a mais":"a menos")+' desde '+fmtD(p.startDate)+'.</span>':'')+'</div>'; }
-  // check-in
+  // check-in (today, or yesterday when it was left open)
+  h+=checkinCard(p,d);
+  h+=insightMini(p,ws);
+  const rem=reminders(p,d);
+  if(rem.length) h+='<div class="card"><h3>Lembretes</h3><div class="tiles">'+rem.map(remTile).join("")+'</div></div>';
+  const m=pickMsg(p,d);
+  h+='<div class="msg"><span class="label">Você sabia?</span><span>'+esc(m.text)+'</span><a href="'+esc(m.url)+'" target="_blank" rel="noopener">Fonte: '+esc(m.src)+'</a></div>';
+  return h;
+}
+function ciDay(){ const y=addDays(today(),-1); return S.ui.ciDay===y?y:today(); }
+function ciStats(p,d){ const c=checkin(d);
   const sup=(p.supplements||[]).filter(s=>s.freq==="daily" || (s.freq==="monthly" && monthlyDue(s,d)) || c.taken[s.id]);
   const acts=activities(p).filter(a=>(a.days||[]).includes(pd(d).getDay()) || (c.act&&c.act[a.id]));
   const total=sup.length+(penDay(p,d)?1:0)+acts.length, done=sup.filter(s=>c.taken[s.id]).length+(penDay(p,d)&&c.pen?1:0)+acts.filter(a=>c.act&&c.act[a.id]).length;
-  h+='<div class="card"><div class="row between"><h3>Check-in de hoje</h3><span class="small muted num">'+done+' de '+total+'</span></div>';
+  return {c,sup,acts,total,done}; }
+function checkinCard(p,td){
+  const yd=addDays(td,-1), started=!p.startDate||p.startDate<=yd, ys=started?ciStats(p,yd):{total:0,done:0};
+  const yOpen=ys.total>0&&ys.done<ys.total, d=ciDay(), isY=d===yd;
+  const {c,sup,acts,total,done}=ciStats(p,d);
+  let h='<div class="card"><div class="row between"><h3>Check-in de '+(isY?"ontem":"hoje")+'</h3><span class="small muted num">'+done+' de '+total+'</span></div>';
+  if(yOpen||isY) h+='<div class="chips"><button class="chip" data-act="ci-day" data-v="today" aria-pressed="'+!isY+'">Hoje</button><button class="chip" data-act="ci-day" data-v="y" aria-pressed="'+isY+'">Ontem'+(yOpen?' · '+(ys.total-ys.done)+' em aberto':' · completo')+'</button></div>';
+  if(isY) h+='<p class="small muted">Preenchendo '+esc(WEEK[pd(d).getDay()])+', '+fmtD(d)+'. Toque em Hoje para voltar.</p>';
   if(sup.length||penDay(p,d)){ h+='<span class="label">Vitaminas'+(penDay(p,d)?' e caneta':'')+'</span><div class="tiles">';
     if(penDay(p,d)){ const pn=pen(p); h+=checkRow("pen","Caneta"+(pn.dose?" "+pn.dose:""),"aplicação",c.pen); }
     sup.forEach(s=>{ h+=checkRow(s.id,s.name,s.freq==="monthly"?"mensal · dia "+monthDay(s):(s.times||[]).join(" · "),!!c.taken[s.id]); });
     h+='</div>'; }
   if(acts.length){ h+='<span class="label">Atividade física</span><div class="tiles">'+acts.map(a=>actTile(a,c)).join("")+'</div>';
     const open=acts.find(a=>a.id===S.ui.actOpen); if(open) h+=actPanel(open,c); }
-  if(!total) h+='<p class="small muted">Nada para hoje. Adicione vitaminas e atividades no Perfil.</p>';
+  if(!total) h+='<p class="small muted">Nada para '+(isY?"ontem":"hoje")+'. Adicione vitaminas e atividades no Perfil.</p>';
   h+='<details'+(S.ui.symOpen?' open':'')+' id="symd"><summary>Sintomas e anotação'+(c.symptoms.length||c.note?' <span class="pill">'+(c.symptoms.length?c.symptoms.length+" marcado"+(c.symptoms.length>1?"s":""):"anotado")+'</span>':'')+'</summary><div class="stack" style="gap:10px;margin-top:10px"><div class="chips">'+SYMPTOMS.map(s=>'<button class="chip" data-act="sym" data-v="'+esc(s)+'" aria-pressed="'+(c.symptoms.includes(s))+'">'+esc(s)+'</button>').join("")+'</div>';
   h+='<textarea id="note" aria-label="Anotação do dia" placeholder="Como foi o dia…">'+esc(c.note)+'</textarea><div><button class="sm" data-act="save-note">Salvar anotação</button></div></div></details></div>';
   // rest / sick message
   const st=Object.values(c.act||{}).map(x=>x.status);
   const m2=st.includes("sick")?SICK_MSG:st.includes("rest")?REST_MSG:null;
   if(m2) h+='<div class="msg"><span class="label">'+esc(m2.title)+'</span><span>'+esc(m2.text)+'</span><a href="'+esc(m2.url)+'" target="_blank" rel="noopener">Fonte: '+esc(m2.src)+'</a></div>';
-  h+=insightMini(p,ws);
-  const rem=reminders(p,d);
-  if(rem.length) h+='<div class="card"><h3>Lembretes</h3><div class="tiles">'+rem.map(remTile).join("")+'</div></div>';
-  const m=pickMsg(p,d);
-  h+='<div class="msg"><span class="label">Você sabia?</span><span>'+esc(m.text)+'</span><a href="'+esc(m.url)+'" target="_blank" rel="noopener">Fonte: '+esc(m.src)+'</a></div>';
   return h;
 }
 function pastForm(def){ return '<div class="pair"><label class="f">Data<input type="date" id="w-date" value="'+def+'" max="'+today()+'"></label><label class="f">Peso (kg)<input id="w-kg" inputmode="decimal" placeholder="ex.: 98,4"></label></div><button class="primary" data-act="add-weight">Salvar peso</button>'; }
@@ -891,9 +903,10 @@ const ACT={
   "del-weight":el=>{ del("w_"+el.dataset.id); toast("Registro apagado."); },
   "all-hist":()=>{S.ui.allHist=true;render();},
   "past-toggle":()=>{S.ui.pastForm=!S.ui.pastForm;render();},
-  "take":el=>{ const d=today(), c=JSON.parse(JSON.stringify(checkin(d))); const id=el.dataset.id; if(id==="pen") c.pen=!c.pen; else c.taken[id]=!c.taken[id]; if(id==="pen") c.taken.pen=c.pen; put("c_"+d,c); },
-  "sym":el=>{ const d=today(), c=JSON.parse(JSON.stringify(checkin(d))), v=el.dataset.v; c.symptoms=c.symptoms.includes(v)?c.symptoms.filter(s=>s!==v):c.symptoms.concat(v); put("c_"+d,c); },
-  "save-note":()=>{ const d=today(), c=JSON.parse(JSON.stringify(checkin(d))); c.note=$("#note").value; put("c_"+d,c); toast("Anotação salva."); },
+  "ci-day":el=>{ S.ui.ciDay=el.dataset.v==="y"?addDays(today(),-1):null; S.ui.actOpen=null; S.ui.actMode=null; render(); },
+  "take":el=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); const id=el.dataset.id; if(id==="pen") c.pen=!c.pen; else c.taken[id]=!c.taken[id]; if(id==="pen") c.taken.pen=c.pen; put("c_"+d,c); },
+  "sym":el=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))), v=el.dataset.v; c.symptoms=c.symptoms.includes(v)?c.symptoms.filter(s=>s!==v):c.symptoms.concat(v); put("c_"+d,c); },
+  "save-note":()=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); c.note=$("#note").value; put("c_"+d,c); toast("Anotação salva."); },
   "new-evol":()=>{S.ui.evolForm=true;render();}, "cancel-evol":()=>{S.ui.evolForm=false;render();},
   "save-evol":async el=>{
     const d=$("#e-date").value||today(); const e={date:d,photos:{}};
@@ -951,13 +964,13 @@ const ACT={
   "act-quick":()=>saveAct({status:"done"},"Treino marcado como feito."),
   "act-status":el=>saveAct({status:el.dataset.v},el.dataset.v==="rest"?"Dia de descanso registrado.":"Registrado. Melhoras!"),
   "act-save":el=>{ const r={status:el.dataset.v}; const m=$("#act-min"), n=$("#act-note"); if(m){ const x=parseInt(m.value,10); if(isFinite(x)) r.min=x; } if(S.ui.actRate) r.rating=S.ui.actRate; if(n&&n.value.trim()) r.note=n.value.trim(); saveAct(r,"Treino salvo."); },
-  "act-clear":()=>{ const d=today(), c=JSON.parse(JSON.stringify(checkin(d))); if(c.act) delete c.act[S.ui.actOpen]; S.ui.actMode=null; put("c_"+d,c); }
+  "act-clear":()=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); if(c.act) delete c.act[S.ui.actOpen]; S.ui.actMode=null; put("c_"+d,c); }
 };
 function keepProfileDraft(){ // keep typed values across re-render of profile
   const ids=["p-name","p-height","p-start","p-startdate","p-goal","p-goaldate","p-every"]; const v={}; ids.forEach(i=>{ const e=$("#"+i); if(e) v[i]=e.value; });
   render(); Object.entries(v).forEach(([i,x])=>{ const e=$("#"+i); if(e) e.value=x; });
 }
-function saveAct(r,msg){ const d=today(), c=JSON.parse(JSON.stringify(checkin(d))); c.act=c.act||{}; const a=activities(profile()).find(x=>x.id===S.ui.actOpen); if(r.status==="done"&&r.min==null&&a&&a.min) r.min=Number(a.min); c.act[S.ui.actOpen]=r; S.ui.actMode=null; S.ui.actRate=null; if(r.status==="done") S.ui.actOpen=null; put("c_"+d,c); toast(msg); }
+function saveAct(r,msg){ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); c.act=c.act||{}; const a=activities(profile()).find(x=>x.id===S.ui.actOpen); if(r.status==="done"&&r.min==null&&a&&a.min) r.min=Number(a.min); c.act[S.ui.actOpen]=r; S.ui.actMode=null; S.ui.actRate=null; if(r.status==="done") S.ui.actOpen=null; put("c_"+d,c); toast(msg); }
 function quickProfile(patch){ const p=profile(); if(p){ snapDrafts(); const draft={}; ["p-name","p-height","p-start","p-startdate","p-goal","p-goaldate","p-every"].forEach(i=>{const e=$("#"+i); if(e) draft[i]=e.value;}); put("profile",Object.assign({},p,patch)); Object.entries(draft).forEach(([i,x])=>{const e=$("#"+i); if(e) e.value=x;}); } else keepProfileDraft(); }
 function seed(){
   const start=addDays(today(),-570), pstart=addDays(today(),-100), injDay=new Date().getDay();
