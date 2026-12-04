@@ -457,10 +457,6 @@ function viewHoje(){
   const p=profile(), d=today(), c=checkin(d), ws=weights(), last=ws[ws.length-1];
   const tw = ws.find(w=>w.date===d);
   let h='';
-  h+='<div class="card"><h2>'+esc(cap(WEEK[new Date().getDay()]))+', '+fmtD(d)+'</h2>';
-  h+='<div class="row" style="flex-wrap:nowrap"><label class="f">Peso de hoje (kg)<input id="w-today" inputmode="decimal" placeholder="'+(last?"último: "+kg(last.kg):"ex.: 98,4")+'" value="'+(tw?kg(tw.kg):"")+'"></label><button class="primary" data-act="save-weight" style="align-self:flex-end">'+(tw?"Atualizar":"Registrar")+'</button></div>';
-  if(S.ui.pastForm) h+=pastForm(addDays(d,-1));
-  h+='<div><button class="ghost sm" style="padding-left:0" data-act="past-toggle">'+(S.ui.pastForm?"Fechar":"Adicionar peso de outro dia")+'</button></div></div>';
   const an=anniv(p,d);
   if(an && an.left===0){ const mv=last?moved(p,last.kg):0; h+='<div class="msg"><span class="label">Aniversário da jornada</span><b style="font-family:var(--display);font-size:18px">Hoje você completa '+esc(annivLabel(an.months))+' de jornada.</b>'+(mv>0?'<span>Já são '+kg(mv)+' kg '+(isGain(p)?"a mais":"a menos")+' desde '+fmtD(p.startDate)+'.</span>':'')+'</div>'; }
   // check-in (today, or yesterday when it was left open)
@@ -472,6 +468,12 @@ function viewHoje(){
   h+='<div class="msg"><span class="label">Você sabia?</span><span>'+esc(m.text)+'</span><a href="'+esc(m.url)+'" target="_blank" rel="noopener">Fonte: '+esc(m.src)+'</a></div>';
   return h;
 }
+function weightBlock(d,isY){ const ws=weights(), tw=ws.find(w=>w.date===d), last=ws.filter(w=>w.date<d).slice(-1)[0];
+  let h='<span class="label">Peso · opcional</span><div class="row" style="flex-wrap:nowrap"><label class="f">Peso de '+(isY?"ontem":"hoje")+' (kg)<input id="w-today" inputmode="decimal" placeholder="'+(last?"último: "+kg(last.kg):"ex.: 98,4")+'" value="'+(tw?kg(tw.kg):"")+'"></label><button class="primary" data-act="save-weight" style="align-self:flex-end">'+(tw?"Atualizar":"Registrar")+'</button></div>';
+  h+='<p class="small muted">Não precisa pesar todo dia. O peso oscila de um dia para o outro, o que conta é a tendência no gráfico.</p>';
+  if(S.ui.pastForm) h+=pastForm(addDays(today(),-1));
+  h+='<div><button class="ghost sm" style="padding-left:0" data-act="past-toggle">'+(S.ui.pastForm?"Fechar":"Adicionar peso de outro dia")+'</button></div>';
+  return h; }
 function ciDay(){ const y=addDays(today(),-1); return S.ui.ciDay===y?y:today(); }
 function ciStats(p,d){ const c=checkin(d);
   const sup=(p.supplements||[]).filter(s=>s.freq==="daily" || (s.freq==="monthly" && monthlyDue(s,d)) || c.taken[s.id]);
@@ -482,9 +484,8 @@ function checkinCard(p,td){
   const yd=addDays(td,-1), started=!p.startDate||p.startDate<=yd, ys=started?ciStats(p,yd):{total:0,done:0};
   const yOpen=ys.total>0&&ys.done<ys.total, d=ciDay(), isY=d===yd;
   const {c,sup,acts,total,done}=ciStats(p,d);
-  let h='<div class="card"><div class="row between"><h3>Check-in de '+(isY?"ontem":"hoje")+'</h3><span class="small muted num">'+done+' de '+total+'</span></div>';
+  let h='<div class="card"><div class="row between"><div><h3>Diário de '+(isY?"ontem":"hoje")+'</h3><span class="small muted">'+esc(cap(WEEK[pd(d).getDay()]))+', '+fmtD(d)+'</span></div><span class="small muted num">'+done+' de '+total+'</span></div>';
   if(yOpen||isY) h+='<div class="chips"><button class="chip" data-act="ci-day" data-v="today" aria-pressed="'+!isY+'">Hoje</button><button class="chip" data-act="ci-day" data-v="y" aria-pressed="'+isY+'">Ontem'+(yOpen?' · '+(ys.total-ys.done)+' em aberto':' · completo')+'</button></div>';
-  if(isY) h+='<p class="small muted">Preenchendo '+esc(WEEK[pd(d).getDay()])+', '+fmtD(d)+'. Toque em Hoje para voltar.</p>';
   if(sup.length||penDay(p,d)){ h+='<span class="label">Vitaminas'+(penDay(p,d)?' e caneta':'')+'</span><div class="tiles">';
     if(penDay(p,d)){ const pn=pen(p); h+=checkRow("pen","Caneta"+(pn.dose?" "+pn.dose:""),"aplicação",c.pen); }
     sup.forEach(s=>{ h+=checkRow(s.id,s.name,s.freq==="monthly"?"mensal · dia "+monthDay(s):(s.times||[]).join(" · "),!!c.taken[s.id]); });
@@ -493,7 +494,7 @@ function checkinCard(p,td){
     const open=acts.find(a=>a.id===S.ui.actOpen); if(open) h+=actPanel(open,c); }
   if(!total) h+='<p class="small muted">Nada para '+(isY?"ontem":"hoje")+'. Adicione vitaminas e atividades no Perfil.</p>';
   h+='<details'+(S.ui.symOpen?' open':'')+' id="symd"><summary>Sintomas e anotação'+(c.symptoms.length||c.note?' <span class="pill">'+(c.symptoms.length?c.symptoms.length+" marcado"+(c.symptoms.length>1?"s":""):"anotado")+'</span>':'')+'</summary><div class="stack" style="gap:10px;margin-top:10px"><div class="chips">'+SYMPTOMS.map(s=>'<button class="chip" data-act="sym" data-v="'+esc(s)+'" aria-pressed="'+(c.symptoms.includes(s))+'">'+esc(s)+'</button>').join("")+'</div>';
-  h+='<textarea id="note" aria-label="Anotação do dia" placeholder="Como foi o dia…">'+esc(c.note)+'</textarea><div><button class="sm" data-act="save-note">Salvar anotação</button></div></div></details></div>';
+  h+='<textarea id="note" aria-label="Anotação do dia" placeholder="Como foi o dia…">'+esc(c.note)+'</textarea><div><button class="sm" data-act="save-note">Salvar anotação</button></div></div></details>'+weightBlock(d,isY)+'</div>';
   // rest / sick message
   const st=Object.values(c.act||{}).map(x=>x.status);
   const m2=st.includes("sick")?SICK_MSG:st.includes("rest")?REST_MSG:null;
@@ -504,7 +505,7 @@ function pastForm(def){ return '<div class="pair"><label class="f">Data<input ty
 const RATE=["","Difícil","Puxado","Ok","Bom","Ótimo"];
 function actTile(a,c){
   const r=c.act&&c.act[a.id]; let sub=(a.min?a.min+" min":"")+"", on=false, cls="";
-  if(r){ if(r.status==="done"){ on=true; sub="Feito"+(r.min?" · "+r.min+" min":"")+(r.rating?" · "+RATE[r.rating]:""); } else { cls=" off"; sub=r.status==="rest"?"Descanso":r.status==="sick"?"Doente":"Não treinou"; } }
+  if(r){ if(r.status==="done"){ on=true; sub="Feito"+(r.min?" · "+r.min+" min":"")+(r.rating?" · "+RATE[r.rating]:""); } else { cls=" off"; sub=r.status==="rest"?"Descanso":r.status==="sick"?"Doente":r.status==="skip"?"Pulei":"Não treinou"; } }
   return '<button class="tile'+cls+'" data-act="act-open" data-id="'+esc(a.id)+'" aria-pressed="'+on+'" aria-expanded="'+(S.ui.actOpen===a.id)+'"><span class="row between"><span class="t-name">'+esc(a.name)+'</span><span class="mark">'+(on?ICON.check:'')+'</span></span><span class="small muted">'+esc(sub)+'</span></button>';
 }
 function actPanel(a,c){
@@ -514,6 +515,7 @@ function actPanel(a,c){
     '<button class="chip" data-act="act-mode" data-v="detail" aria-pressed="'+(mode==="detail")+'">Feito, com detalhes</button>'+
     '<button class="chip" data-act="act-status" data-v="rest" aria-pressed="'+(r.status==="rest")+'">Dia de descanso</button>'+
     '<button class="chip" data-act="act-status" data-v="sick" aria-pressed="'+(r.status==="sick")+'">Estou doente</button>'+
+    '<button class="chip" data-act="act-status" data-v="skip" aria-pressed="'+(r.status==="skip")+'">Pulei</button>'+
     '<button class="chip" data-act="act-mode" data-v="other" aria-pressed="'+(mode==="other"||r.status==="other")+'">Outro motivo</button></div>';
   if(mode==="detail"){ const rate=S.ui.actRate!=null?S.ui.actRate:(r.rating||0);
     h+='<div class="fx"><span class="lb">Duração</span>'+durPick("act-min",r.min||a.min||"")+'</div><span class="label">Como foi</span><div class="chips">'+[1,2,3,4,5].map(n=>'<button class="chip" data-act="act-rate" data-v="'+n+'" aria-pressed="'+(rate===n)+'">'+RATE[n]+'</button>').join("")+'</div><textarea id="act-note" aria-label="Anotação do treino" placeholder="Anotação (opcional)">'+esc(r.note||"")+'</textarea><div><button class="primary sm" data-act="act-save" data-v="done">Salvar treino</button></div>'; }
@@ -589,7 +591,7 @@ function viewInsights(){
   const cnt={}; byPrefix("c_").filter(c=>c._id.slice(2)>=addDays(today(),-30)).forEach(c=>(c.symptoms||[]).forEach(s=>cnt[s]=(cnt[s]||0)+1));
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
   h+='<div class="card"><h3>Como você se sentiu (30 dias)</h3>';
-  if(!top.length) h+='<p class="small muted">Marque sintomas no check-in para ver aqui.</p>';
+  if(!top.length) h+='<p class="small muted">Marque sintomas no diário para ver aqui.</p>';
   else { const mx=top[0][1]; h+='<div class="stack" style="gap:8px">'+top.map(([s,n])=>'<div class="hbar"><span class="small">'+esc(s)+'</span><span class="bar"><i style="width:'+Math.round(n/mx*100)+'%"></i></span><span class="small num muted">'+n+'</span></div>').join("")+'</div>'; }
   h+='</div>';
   const ev=evols(); if(ev.length>=2){ const a=ev[ev.length-1], b=ev[0]; const rows=[["waist","Cintura","cm"],["hip","Quadril","cm"],["chest","Busto","cm"],["arm","Braço","cm"],["thigh","Coxa","cm"],["fat","Gordura","pts"],["lean","Massa magra","kg"]].filter(([k])=>a[k]!=null&&b[k]!=null);
@@ -871,14 +873,14 @@ function viewPerfil(){
   h+='</div>';
   // activities
   const acts=S.ui.acts||activities(p);
-  h+='<div class="card"><h3>Atividade física</h3><p class="small muted">Aparecem no check-in nos dias marcados. Ajuste, remova ou adicione.</p><div class="tiles wide">';
+  h+='<div class="card"><h3>Atividade física</h3><p class="small muted">Aparecem no diário nos dias marcados. Ajuste, remova ou adicione.</p><div class="tiles wide">';
   acts.forEach((a,i)=>{ h+='<div class="tile"><input id="x-name-'+i+'" value="'+esc(a.name)+'" aria-label="Atividade" style="font-weight:600"><div class="days">'+["D","S","T","Q","Q","S","S"].map((l,d)=>'<button class="chip" data-act="act-day" data-i="'+i+'" data-d="'+d+'" aria-pressed="'+((a.days||[]).includes(d))+'" aria-label="'+WEEK[d]+'">'+l+'</button>').join("")+'</div><div class="row between"><div class="fx"><span class="lb">Duração</span>'+durPick("x-min-"+i,a.min||"")+'</div><button class="ghost sm danger" data-act="del-act" data-i="'+i+'" style="align-self:flex-end">Remover</button></div></div>'; });
   if(!acts.length) h+='<p class="small muted">Nenhuma atividade.</p>';
   h+='</div><div><button class="sm" data-act="add-act">Adicionar atividade</button></div></div>';
   // supplements
   const sups=S.ui.sups||p.supplements||[];
   h+='<div class="card"><div class="row between"><h3>Vitaminas e suplementos</h3><button class="ghost sm" data-act="suggest">Usar lista sugerida</button></div><p class="small muted">Sugestões conforme os seus tratamentos. Ajuste para o que o seu médico indicou.</p><div class="tiles wide">';
-  sups.forEach((s,i)=>{ h+='<div class="tile" data-freq="'+(s.freq==="monthly"?"monthly":"daily")+'"><input id="s-name-'+i+'" value="'+esc(s.name)+'" aria-label="Nome" style="font-weight:600"><div class="row"><label class="f">Frequência<select id="s-freq-'+i+'" onchange="this.closest(\'.tile\').dataset.freq=this.value"><option value="daily"'+(s.freq==="daily"?" selected":"")+'>Diário</option><option value="monthly"'+(s.freq==="monthly"?" selected":"")+'>Mensal</option></select></label><label class="f only-monthly">Dia do mês<select id="s-day-'+i+'">'+Array.from({length:31},(_,k)=>'<option value="'+(k+1)+'"'+(monthDay(s)===k+1?" selected":"")+'>'+(k+1)+'</option>').join("")+'</select></label></div><p class="small muted only-monthly">Aparece no check-in só nesse dia, com lembrete às 8h. Em meses mais curtos, vai para o último dia.</p><span class="label only-daily">Horários</span><div class="times only-daily">'+(s.times||[]).map((t,j)=>'<span class="time">'+timePick("s-time-"+i+"-"+j,t,"Horário "+(j+1))+'<button class="ghost sm" data-act="del-time" data-i="'+i+'" data-j="'+j+'" aria-label="Remover horário">×</button></span>').join("")+'<button class="chip" data-act="add-time" data-i="'+i+'">+ horário</button></div><div class="row between"><label class="small row" style="gap:6px"><input type="checkbox" id="s-rem-'+i+'" style="width:auto"'+(s.remind!==false?" checked":"")+'>Lembrete</label><button class="ghost sm danger" data-act="del-sup" data-i="'+i+'" style="padding-inline:4px">Remover</button></div></div>'; });
+  sups.forEach((s,i)=>{ h+='<div class="tile" data-freq="'+(s.freq==="monthly"?"monthly":"daily")+'"><input id="s-name-'+i+'" value="'+esc(s.name)+'" aria-label="Nome" style="font-weight:600"><div class="row"><label class="f">Frequência<select id="s-freq-'+i+'" onchange="this.closest(\'.tile\').dataset.freq=this.value"><option value="daily"'+(s.freq==="daily"?" selected":"")+'>Diário</option><option value="monthly"'+(s.freq==="monthly"?" selected":"")+'>Mensal</option></select></label><label class="f only-monthly">Dia do mês<select id="s-day-'+i+'">'+Array.from({length:31},(_,k)=>'<option value="'+(k+1)+'"'+(monthDay(s)===k+1?" selected":"")+'>'+(k+1)+'</option>').join("")+'</select></label></div><p class="small muted only-monthly">Aparece no diário só nesse dia, com lembrete às 8h. Em meses mais curtos, vai para o último dia.</p><span class="label only-daily">Horários</span><div class="times only-daily">'+(s.times||[]).map((t,j)=>'<span class="time">'+timePick("s-time-"+i+"-"+j,t,"Horário "+(j+1))+'<button class="ghost sm" data-act="del-time" data-i="'+i+'" data-j="'+j+'" aria-label="Remover horário">×</button></span>').join("")+'<button class="chip" data-act="add-time" data-i="'+i+'">+ horário</button></div><div class="row between"><label class="small row" style="gap:6px"><input type="checkbox" id="s-rem-'+i+'" style="width:auto"'+(s.remind!==false?" checked":"")+'>Lembrete</label><button class="ghost sm danger" data-act="del-sup" data-i="'+i+'" style="padding-inline:4px">Remover</button></div></div>'; });
   if(!sups.length) h+='<p class="small muted">Nenhuma ainda. Use a lista sugerida ou adicione.</p>';
   h+='</div><div><button class="sm" data-act="add-sup">Adicionar</button></div></div>';
   const curPal=currentPalette(), curMode=currentMode();
@@ -921,7 +923,7 @@ async function compress(file){
 }
 const ACT={
   "go-perfil":()=>{S.tab="perfil";render();}, "go-corpo":()=>{S.tab="corpo";S.ui.evolForm=true;render();}, "go-consultas":()=>{S.tab="consultas";render();},
-  "save-weight":()=>{ const v=num($("#w-today").value); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+today(),{date:today(),kg:v}); toast("Peso registrado."); },
+  "save-weight":()=>{ const v=num($("#w-today").value), d=ciDay(); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+d,{date:d,kg:v}); toast(d===today()?"Peso registrado.":"Peso salvo em "+fmtD(d)+"."); },
   "add-weight":()=>{ const v=num($("#w-kg").value), d=$("#w-date").value; if(!d) return toast("Escolha a data."); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+d,{date:d,kg:v}); toast("Peso salvo em "+fmtD(d)+"."); },
   "del-weight":el=>{ del("w_"+el.dataset.id); toast("Registro apagado."); },
   "all-hist":()=>{S.ui.allHist=true;render();},
@@ -988,7 +990,7 @@ const ACT={
   "act-mode":el=>{ S.ui.actMode=el.dataset.v; S.ui.actRate=null; render(); },
   "act-rate":el=>{ S.ui.actRate=Number(el.dataset.v); const m=$("#act-min"), n=$("#act-note"); const mv=m&&m.value, nv=n&&n.value; render(); if($("#act-min")){ $("#act-min").value=mv; const sh=document.querySelector('[data-show="act-min"]'); if(sh) sh.textContent=mv||0; } if($("#act-note")) $("#act-note").value=nv; },
   "act-quick":()=>saveAct({status:"done"},"Treino marcado como feito."),
-  "act-status":el=>saveAct({status:el.dataset.v},el.dataset.v==="rest"?"Dia de descanso registrado.":"Registrado. Melhoras!"),
+  "act-status":el=>saveAct({status:el.dataset.v},el.dataset.v==="rest"?"Dia de descanso registrado.":el.dataset.v==="skip"?"Tudo bem, acontece. Amanhã é outro dia.":"Registrado. Melhoras!"),
   "act-save":el=>{ const r={status:el.dataset.v}; const m=$("#act-min"), n=$("#act-note"); if(m){ const x=parseInt(m.value,10); if(isFinite(x)) r.min=x; } if(S.ui.actRate) r.rating=S.ui.actRate; if(n&&n.value.trim()) r.note=n.value.trim(); saveAct(r,"Treino salvo."); },
   "act-clear":()=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); if(c.act) delete c.act[S.ui.actOpen]; S.ui.actMode=null; put("c_"+d,c); }
 };
