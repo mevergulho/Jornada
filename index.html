@@ -172,6 +172,10 @@ button.tile[aria-pressed="true"] .mark{background:var(--accent);border-color:var
 .warn-t{color:var(--warn);font-weight:600}.bad-t{color:var(--bad);font-weight:600}
 .tile .label{font-size:10px}
 button.tile{cursor:pointer}
+.back{flex:none;border-radius:50%;width:38px;height:38px;padding:0;display:grid;place-items:center;color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--glass));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--glass-line));-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:0 4px 16px -8px var(--neon),inset 0 1px 0 rgba(255,255,255,.35);cursor:pointer}
+.back[hidden]{display:none}
+.back:active{transform:scale(.94)}
+header.top .brand{flex:1;min-width:0}
 .me{border-radius:50%;width:36px;height:36px;padding:0;display:grid;place-items:center;color:var(--fg);background:var(--glass);border:1px solid var(--glass-line)}
 .me svg{width:20px;height:20px}
 .me[aria-current="page"]{color:var(--accent);box-shadow:0 0 10px -2px var(--neon)}
@@ -231,6 +235,7 @@ input[type="date"],input[type="time"]{min-width:0;max-width:100%;-webkit-appeara
 <div class="bgfx" aria-hidden="true"></div>
 <div class="wrap">
   <header class="top">
+    <button class="back" id="back" data-act="back" aria-label="Voltar" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="brand">Jornada<small id="sub">Seu diário de tratamento</small></div>
     <div class="row" style="gap:10px;flex-wrap:nowrap"><div class="sync" id="sync"><span class="dot"></span><span>Conectando…</span></div><button class="me" id="me" data-tab="perfil" aria-label="Perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button></div>
   </header>
@@ -457,7 +462,9 @@ function render(){
   $("#app").innerHTML=html;
   afterRender();
 }
+function backTarget(){ if(S.tab==="historico") return "insights"; if(S.tab==="perfil" && profile()) return S.prevTab||"hoje"; if(S.tab==="hoje" && profile() && ciDay()!==today()) return "today"; return null; }
 function renderTabs(){
+  const bk=$("#back"); if(bk) bk.hidden=!backTarget();
   const t=[["hoje","Hoje"],["insights","Progresso"],["corpo","Registros"],["consultas","Consultas"]];
   const me=$("#me"); if(me){ if(S.tab==="perfil") me.setAttribute("aria-current","page"); else me.removeAttribute("aria-current"); }
   $("#tabs").innerHTML=t.map(([k,l])=>'<button data-tab="'+k+'"'+(S.tab===k?' aria-current="page"':'')+'>'+ICON[k]+'<span>'+l+'</span></button>').join("");
@@ -518,7 +525,6 @@ function checkinCard(p,td){
   const yd=addDays(td,-1), d=ciDay(), isY=d===yd, isT=d===td, fut=isFuture(d);
   const {c,sup,acts,total,done}=ciStats(p,d);
   let h=timeline(p,td)+'<div class="card'+(fut?' fut-day':'')+'"><div class="row between"><div><h3>Diário'+(isT?" de hoje":isY?" de ontem":"")+'</h3><span class="small muted">'+esc(cap(WEEK[pd(d).getDay()]))+', '+fmtD(d)+'</span></div>'+(fut?'<span class="small muted">ainda não chegou</span>':'<span class="small muted num">'+done+' de '+total+'</span>')+'</div>';
-  if(!isT) h+='<div><button class="ghost sm" style="padding-left:0" data-act="ci-day" data-v="today">Voltar para hoje</button></div>';
   if(sup.length||penDay(p,d)){ h+='<span class="label">Vitaminas'+(penDay(p,d)?' e caneta':'')+'</span><div class="tiles">';
     if(penDay(p,d)){ const pn=pen(p); h+=checkRow("pen","Caneta"+(pn.dose?" "+pn.dose:""),"aplicação",c.pen); }
     sup.forEach(s=>{ h+=checkRow(s.id,s.name,s.freq==="monthly"?"mensal · dia "+monthDay(s):(s.times||[]).join(" · "),!!c.taken[s.id]); });
@@ -659,7 +665,7 @@ function pickMsg(p,d){ const ts=treatTypes(p); const pool=MSGS.filter(m=>m.t==="
 function viewProgresso(){ const parts={}; (viewInsights()+viewPeso()).split("<!--§").slice(1).forEach(x=>{ const i=x.indexOf("-->"); parts[x.slice(0,i)]=x.slice(i+3); });
   return ["goal","current","weekly","when","stats","act","vits","feel","food","meas","add","hist"].map(k=>parts[k]||"").join(""); }
 function viewHistorico(){ const p=profile(), ws=weights(), g=sgn(p), rev=[...ws].reverse();
-  let h='<div class="card"><div class="row between"><h2>Histórico completo</h2><button class="ghost sm" data-tab="insights">Voltar</button></div><p class="small muted">'+rev.length+' registro'+(rev.length===1?"":"s")+' de peso.</p></div><div class="card"><div class="list">';
+  let h='<div class="card"><h2>Histórico completo</h2><p class="small muted">'+rev.length+' registro'+(rev.length===1?"":"s")+' de peso.</p></div><div class="card"><div class="list">';
   rev.forEach((w,i)=>{ const prev=rev[i+1], dlt=prev?w.kg-prev.kg:null; h+='<div class="li"><span class="grow">'+fmtD(w.date)+' <span class="small muted">'+pd(w.date).getFullYear()+'</span></span>'+(dlt!==null?'<span class="small num" style="color:'+(dlt*g>=0?"var(--good)":"var(--bad)")+'">'+(dlt>0?"+":"")+kg(dlt)+'</span>':'')+'<b class="num">'+kg(w.kg)+' kg</b><button class="ghost sm danger" data-act="del-weight" data-id="'+w.date+'" aria-label="Apagar registro de '+fmtD(w.date)+'">Apagar</button></div>'; });
   if(!rev.length) h+='<p class="muted small">Nenhum registro ainda.</p>';
   return h+'</div></div>'; }
@@ -977,6 +983,7 @@ const ACT={
   "save-weight":()=>{ const v=num($("#w-today").value), d=ciDay(); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+d,{date:d,kg:v}); toast(d===today()?"Peso registrado.":"Peso salvo em "+fmtD(d)+"."); },
   "add-weight":()=>{ const v=num($("#w-kg").value), d=$("#w-date").value; if(!d) return toast("Escolha a data."); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+d,{date:d,kg:v}); toast("Peso salvo em "+fmtD(d)+"."); },
   "del-weight":el=>{ del("w_"+el.dataset.id); toast("Registro apagado."); },
+  "back":()=>{ const t=backTarget(); if(!t) return; if(t==="today"){ S.ui.ciDay=null; S.ui.tlScroll=null; S.ui.actOpen=null; S.ui.actMode=null; } else { S.tab=t; S.ui.evolForm=false; S.ui.apptForm=null; } render(); window.scrollTo(0,0); },
   "hist-open":()=>{ S.tab="historico"; render(); window.scrollTo(0,0); },
   "past-toggle":()=>{S.ui.pastForm=!S.ui.pastForm;render();},
   "ci-day":el=>{ const tl=$("#tl"); if(tl && el.classList.contains("tl-d")){ tl.scrollTo({left:tlLeftFor(tl,el),behavior:"smooth"}); return; } S.ui.ciDay=el.dataset.v==="today"?null:el.dataset.v; S.ui.actOpen=null; S.ui.actMode=null; if(el.dataset.v==="today") S.ui.tlScroll=null; render(); },
@@ -1079,7 +1086,7 @@ function afterRender(){
   ["cmpA","cmpB"].forEach(id=>{ const el=$("#"+id); if(el) el.onchange=()=>{ S.ui[id]=el.value; render(); }; });
 }
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-tab]"); if(t){ S.tab=t.dataset.tab; S.ui.evolForm=false; S.ui.apptForm=null; render(); window.scrollTo(0,0); return; }
+  const t=e.target.closest("[data-tab]"); if(t){ if(t.dataset.tab==="perfil" && S.tab!=="perfil") S.prevTab=S.tab; S.tab=t.dataset.tab; S.ui.evolForm=false; S.ui.apptForm=null; render(); window.scrollTo(0,0); return; }
   const a=e.target.closest("[data-act]"); if(a && ACT[a.dataset.act]){ e.preventDefault(); ACT[a.dataset.act](a); }
 });
 document.addEventListener("focusout",()=>{ setTimeout(()=>{ if(dirtyRender){ const ae=document.activeElement; if(!(ae && $("#app").contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) render(); } },150); });
