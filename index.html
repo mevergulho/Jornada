@@ -453,12 +453,12 @@ function render(){
   let html="";
   if(S.mode==="memory") html+='<div class="notice">Este navegador não permite salvar dados. Abra o Jornada pelo Safari ou pelo ícone na tela de início.</div>';
   if(!p && S.tab!=="perfil"){ html+=viewWelcome(); }
-  else html+=({hoje:viewHoje,peso:viewPeso,insights:viewInsights,corpo:viewCorpo,consultas:viewConsultas,perfil:viewPerfil}[S.tab])();
+  else html+=({hoje:viewHoje,peso:viewProgresso,insights:viewProgresso,historico:viewHistorico,corpo:viewCorpo,consultas:viewConsultas,perfil:viewPerfil}[S.tab])();
   $("#app").innerHTML=html;
   afterRender();
 }
 function renderTabs(){
-  const t=[["hoje","Hoje"],["peso","Peso"],["insights","Insights"],["corpo","Registros"],["consultas","Consultas"]];
+  const t=[["hoje","Hoje"],["insights","Progresso"],["corpo","Registros"],["consultas","Consultas"]];
   const me=$("#me"); if(me){ if(S.tab==="perfil") me.setAttribute("aria-current","page"); else me.removeAttribute("aria-current"); }
   $("#tabs").innerHTML=t.map(([k,l])=>'<button data-tab="'+k+'"'+(S.tab===k?' aria-current="page"':'')+'>'+ICON[k]+'<span>'+l+'</span></button>').join("");
 }
@@ -589,7 +589,7 @@ function weeklyRate(ws){ const r4=recent(ws,28); return r4.length>=2&&diffDays(r
 function activeMinutes(p,days){ let m=0,rest=0; const acts=activities(p); for(let i=0;i<days;i++){ const c=get("c_"+addDays(today(),-i)); if(!c||!c.act) continue; Object.entries(c.act).forEach(([id,r])=>{ if(r.status==="done"){ const a=acts.find(x=>x.id===id); m+=Number(r.min)||(a&&Number(a.min))||0; } else if(r.status==="rest") rest++; }); } return {m,rest}; }
 function insightMini(p,ws){
   const gp=goalPct(p,ws), ad=adherence(p,7).filter(x=>x.f!==null), adp=ad.length?Math.round(ad.reduce((a,x)=>a+x.f,0)/ad.length*100):null, last=ws[ws.length-1], mv=last?moved(p,last.kg):null;
-  return '<div class="card"><div class="row between"><h3>Seus números</h3><button class="ghost sm" data-tab="insights">Ver insights</button></div><div class="tiles mini">'+
+  return '<div class="card"><div class="row between"><h3>Seus números</h3><button class="ghost sm" data-tab="insights">Ver progresso</button></div><div class="tiles mini">'+
     '<div class="tile" style="align-items:center">'+(gp!==null?ring(gp,64,"Progresso até a meta"):'<b>—</b>')+'<span class="small muted">da meta</span></div>'+
     '<div class="tile" style="align-items:center"><b class="big" style="font-size:22px">'+(adp!==null?adp+"%":"—")+'</b><span class="small muted">vitaminas em 7 dias</span></div>'+
     '<div class="tile" style="align-items:center"><b class="big" style="font-size:22px">'+(mv!==null?kg(Math.max(0,mv)):"—")+'</b><span class="small muted">kg '+(isGain(p)?"ganhos":"perdidos")+' no total</span></div></div></div>';
@@ -597,6 +597,7 @@ function insightMini(p,ws){
 function viewInsights(){
   const p=profile(), ws=weights(), last=ws[ws.length-1], txt=insights(p,ws), g=sgn(p);
   let h='<div class="card"><h2>Insights</h2><p class="small muted">Um resumo visual de como sua jornada está indo.</p></div>';
+  h+='<!--§goal-->';
   const gp=goalPct(p,ws);
   h+='<div class="card"><h3>Caminho até a meta</h3>';
   if(gp===null) h+='<p class="small muted">Registre seu peso para ver o progresso.</p>';
@@ -604,6 +605,7 @@ function viewInsights(){
   const tl=treatments(p).filter(t=>treatStart(t));
   if(tl.length>1 && last){ h+='<div class="tiles mini">'+tl.map((t,i)=>{ const st=treatStart(t), en=tl[i+1]?treatStart(tl[i+1]):last.date; const a=ws.filter(w=>w.date<=st).pop()||ws[0], b=ws.filter(w=>w.date<=en).pop(); const dv=b&&a?(b.kg-a.kg):0; return '<div class="tile" style="align-items:center"><b class="big" style="font-size:20px">'+(dv>0?"+":"")+kg(dv)+'</b><span class="small muted">'+esc(treatLabel(t).split(" (")[0])+'</span></div>'; }).join("")+'</div><p class="small muted">Variação de peso em cada fase do tratamento.</p>'; }
   h+='</div>';
+  h+='<!--§weekly-->';
   const weeks=[]; if(last){ for(let i=7;i>=0;i--){ const end=addDays(last.date,-7*i), win=ws.filter(w=>w.date>addDays(end,-7)&&w.date<=end); weeks.push({end,avg:win.length?win.reduce((a,w)=>a+w.kg,0)/win.length:null}); } }
   const ch=[]; for(let i=1;i<weeks.length;i++) if(weeks[i].avg!==null&&weeks[i-1].avg!==null) ch.push({end:weeks[i].end,v:weeks[i].avg-weeks[i-1].avg});
   h+='<div class="card"><h3>Ritmo por semana</h3>';
@@ -613,20 +615,24 @@ function viewInsights(){
     h+=svg+'</svg>'; }
   txt.filter(t=>/ritmo|estável/i.test(t)).forEach(t=>h+='<p class="small muted">'+esc(t)+'</p>');
   h+='</div>';
-  // activity
+  h+='<!--§act-->';
   const am=activeMinutes(p,7), pct=Math.min(1,am.m/300);
   h+='<div class="card"><h3>Atividade física nos últimos 7 dias</h3><div class="row between"><span class="big" style="font-size:24px">'+am.m+' min</span><span class="small muted">'+am.rest+' dia'+(am.rest===1?"":"s")+' de descanso</span></div><div class="meter"><i style="width:'+(pct*100).toFixed(0)+'%"></i><b style="left:50%"></b></div><div class="row between small muted"><span>0</span><span>150</span><span>300 min</span></div><p class="small muted">A OMS recomenda de 150 a 300 minutos por semana de atividade moderada. <a href="https://www.who.int/publications/i/item/9789240015128" target="_blank" rel="noopener" style="color:var(--accent)">Fonte</a></p></div>';
+  h+='<!--§food-->';
   const fd=[]; for(let i=6;i>=0;i--){ const dd=addDays(today(),-i), ms=mealsOf(dd); if(ms.length) fd.push({date:dd,t:sumItems(ms.flatMap(m=>m.items||[]))}); }
   if(fd.length){ const mx=Math.max(1,...fd.map(x=>x.t.protein)), avgK=fd.reduce((a,x)=>a+x.t.kcal,0)/fd.length, avgP=fd.reduce((a,x)=>a+x.t.protein,0)/fd.length;
     h+='<div class="card"><h3>Alimentação nos últimos 7 dias</h3><div class="row between"><span><b class="big" style="font-size:22px">'+r0(avgK)+'</b> <span class="small muted">kcal por dia</span></span><span><b class="big" style="font-size:22px">'+r0(avgP)+' g</b> <span class="small muted">proteína por dia</span></span></div><span class="label">Proteína por dia</span><div class="stack" style="gap:8px">'+fd.map(x=>'<div class="hbar"><span class="small">'+fmtD(x.date)+'</span><span class="bar"><i style="width:'+Math.round(x.t.protein/mx*100)+'%"></i></span><span class="small num muted">'+r0(x.t.protein)+'</span></div>').join("")+'</div><p class="small muted">Média dos dias com refeições registradas. Valores informados por você.</p></div>'; }
+  h+='<!--§vits-->';
   const ad=adherence(p,14), full=ad.filter(x=>x.f===1).length;
   h+='<div class="card"><h3>Vitaminas nos últimos 14 dias</h3><div class="dots">'+ad.map(x=>'<span title="'+fmtD(x.date)+'" style="background:'+(x.f===null?'var(--surface-2)':'color-mix(in srgb,var(--accent) '+Math.round(15+x.f*85)+'%,transparent)')+(x.f===1?';box-shadow:0 0 8px -2px var(--neon)':'')+'"></span>').join("")+'</div><p class="small muted">'+full+' dias com todas as vitaminas diárias. Quadrado vazio é dia sem check-in.</p></div>';
+  h+='<!--§feel-->';
   const cnt={}; byPrefix("c_").filter(c=>c._id.slice(2)>=addDays(today(),-30)).forEach(c=>(c.symptoms||[]).forEach(s=>cnt[s]=(cnt[s]||0)+1));
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
   h+='<div class="card"><h3>Como você se sentiu (30 dias)</h3>';
   if(!top.length) h+='<p class="small muted">Marque sintomas no diário para ver aqui.</p>';
   else { const mx=top[0][1]; h+='<div class="stack" style="gap:8px">'+top.map(([s,n])=>'<div class="hbar"><span class="small">'+esc(s)+'</span><span class="bar"><i style="width:'+Math.round(n/mx*100)+'%"></i></span><span class="small num muted">'+n+'</span></div>').join("")+'</div>'; }
   h+='</div>';
+  h+='<!--§meas-->';
   const ev=evols(); if(ev.length>=2){ const a=ev[ev.length-1], b=ev[0]; const rows=[["waist","Cintura","cm"],["hip","Quadril","cm"],["chest","Busto","cm"],["arm","Braço","cm"],["thigh","Coxa","cm"],["fat","Gordura","pts"],["lean","Massa magra","kg"]].filter(([k])=>a[k]!=null&&b[k]!=null);
     if(rows.length) h+='<div class="card"><h3>Medidas desde '+fmtD(a.date)+'</h3><div class="tiles mini">'+rows.map(([k,l,u])=>{ const d=b[k]-a[k]; return '<div class="tile" style="align-items:center"><b class="big" style="font-size:20px">'+(d>0?"+":"")+kg(d)+'</b><span class="small muted">'+l+' ('+u+')</span></div>'; }).join("")+'</div></div>'; }
   return h;
@@ -649,14 +655,23 @@ function insights(p,ws){
 }
 function pickMsg(p,d){ const ts=treatTypes(p); const pool=MSGS.filter(m=>m.t==="all"||ts.includes(m.t)); const n=Math.floor(pd(d)/864e5); return pool[n%pool.length]; }
 
+// Progresso = Peso + Insights in one screen, in the order Maria chose
+function viewProgresso(){ const parts={}; (viewInsights()+viewPeso()).split("<!--§").slice(1).forEach(x=>{ const i=x.indexOf("-->"); parts[x.slice(0,i)]=x.slice(i+3); });
+  return ["goal","current","weekly","when","stats","act","vits","feel","food","meas","add","hist"].map(k=>parts[k]||"").join(""); }
+function viewHistorico(){ const p=profile(), ws=weights(), g=sgn(p), rev=[...ws].reverse();
+  let h='<div class="card"><div class="row between"><h2>Histórico completo</h2><button class="ghost sm" data-tab="insights">Voltar</button></div><p class="small muted">'+rev.length+' registro'+(rev.length===1?"":"s")+' de peso.</p></div><div class="card"><div class="list">';
+  rev.forEach((w,i)=>{ const prev=rev[i+1], dlt=prev?w.kg-prev.kg:null; h+='<div class="li"><span class="grow">'+fmtD(w.date)+' <span class="small muted">'+pd(w.date).getFullYear()+'</span></span>'+(dlt!==null?'<span class="small num" style="color:'+(dlt*g>=0?"var(--good)":"var(--bad)")+'">'+(dlt>0?"+":"")+kg(dlt)+'</span>':'')+'<b class="num">'+kg(w.kg)+' kg</b><button class="ghost sm danger" data-act="del-weight" data-id="'+w.date+'" aria-label="Apagar registro de '+fmtD(w.date)+'">Apagar</button></div>'; });
+  if(!rev.length) h+='<p class="muted small">Nenhum registro ainda.</p>';
+  return h+'</div></div>'; }
 function viewPeso(){
   const p=profile(), ws=weights(), g=sgn(p); const last=ws[ws.length-1]||{kg:p.startWeight,date:p.startDate};
   const b=bmi(last.kg,p.height), b0=bmi(p.startWeight,p.height), [bc,bl]=bmiClass(b);
   const ideal=25*(p.height/100)**2, excess=p.startWeight-ideal, ewl=!isGain(p)&&excess>0?(p.startWeight-last.kg)/excess*100:null;
   const pr=projection(p,ws), mv=moved(p,last.kg);
-  let h='<div class="card"><div class="row between"><div><span class="label">Peso atual</span><div class="big">'+kg(last.kg)+' kg</div></div><div style="text-align:right"><span class="label">Meta</span><div class="big" style="color:var(--goal)">'+kg(p.goalWeight)+' kg</div></div></div>';
+  let h='<!--§current-->'+'<div class="card"><div class="row between"><div><span class="label">Peso atual</span><div class="big">'+kg(last.kg)+' kg</div></div><div style="text-align:right"><span class="label">Meta</span><div class="big" style="color:var(--goal)">'+kg(p.goalWeight)+' kg</div></div></div>';
   h+=chart(p,ws,pr);
   h+='<div class="row small muted"><span>— peso</span><span style="color:var(--goal)">- - meta</span><span>··· projeção</span>'+(treatments(p).some(treatStart)?'<span>| início de tratamento</span>':'')+'</div></div>';
+  h+='<!--§when-->';
   h+='<div class="card"><h3>Quando você chega na meta</h3>';
   if(!pr || pr.status==="pouco") h+='<p class="muted">Registre o peso por pelo menos uma semana para ver a previsão.</p>';
   else if(pr.status==="atingida") h+='<p><b>Meta atingida.</b> Você pode definir uma nova meta no Perfil.</p>';
@@ -668,6 +683,7 @@ function viewPeso(){
     h+='<p class="small muted">O ritmo costuma mudar com o tempo, então a previsão se ajusta conforme você registra.</p>';
   }
   h+='</div>';
+  h+='<!--§stats-->';
   h+='<div class="card"><h3>Estatísticas</h3><div class="stats">'+
     stat("IMC atual",kg(b),'<span class="pill '+bl+'">'+bc+'</span>')+
     stat("IMC inicial",kg(b0),"")+
@@ -676,12 +692,14 @@ function viewPeso(){
     stat("Falta para a meta",kg(Math.max(0,(p.goalWeight-last.kg)*g))+" kg","")+
     stat("Dias de jornada",String(Math.max(0,diffDays(p.startDate,today()))),"desde "+fmtD(p.startDate))+
   '</div><p class="small muted">Classificação do IMC segundo a OMS.</p></div>';
+  h+='<!--§add-->';
   h+='<div class="card"><h3>Adicionar peso ao histórico</h3><p class="small muted">Para pesos de dias anteriores, desde o início da sua jornada.</p>'+pastForm(addDays(today(),-1))+'</div>';
-  h+='<div class="card"><h3>Histórico</h3><div class="list">';
+  h+='<!--§hist-->';
+  h+='<div class="card"><div class="row between"><h3>Histórico</h3>'+(ws.length>5?'<button class="ghost sm" data-act="hist-open">Ver completo</button>':'')+'</div><div class="list">';
   const rev=[...ws].reverse();
   if(!rev.length) h+='<p class="muted small">Nenhum registro ainda.</p>';
-  rev.slice(0,S.ui.allHist?9999:12).forEach((w,i)=>{ const prev=rev[i+1]; const dlt=prev?w.kg-prev.kg:null; h+='<div class="li"><span class="grow">'+fmtD(w.date)+'</span>'+(dlt!==null?'<span class="small num" style="color:'+(dlt*g>=0?"var(--good)":"var(--bad)")+'">'+(dlt>0?"+":"")+kg(dlt)+'</span>':'')+'<b class="num">'+kg(w.kg)+' kg</b><button class="ghost sm danger" data-act="del-weight" data-id="'+w.date+'" aria-label="Apagar registro de '+fmtD(w.date)+'">Apagar</button></div>'; });
-  if(rev.length>12 && !S.ui.allHist) h+='<button class="ghost" data-act="all-hist">Ver todos os '+rev.length+' registros</button>';
+  rev.slice(0,5).forEach((w,i)=>{ const prev=rev[i+1]; const dlt=prev?w.kg-prev.kg:null; h+='<div class="li"><span class="grow">'+fmtD(w.date)+'</span>'+(dlt!==null?'<span class="small num" style="color:'+(dlt*g>=0?"var(--good)":"var(--bad)")+'">'+(dlt>0?"+":"")+kg(dlt)+'</span>':'')+'<b class="num">'+kg(w.kg)+' kg</b><button class="ghost sm danger" data-act="del-weight" data-id="'+w.date+'" aria-label="Apagar registro de '+fmtD(w.date)+'">Apagar</button></div>'; });
+  if(rev.length>5) h+='<button class="ghost" data-act="hist-open">Ver histórico completo ('+rev.length+' registros)</button>';
   h+='</div></div>';
   return h;
 }
@@ -959,7 +977,7 @@ const ACT={
   "save-weight":()=>{ const v=num($("#w-today").value), d=ciDay(); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+d,{date:d,kg:v}); toast(d===today()?"Peso registrado.":"Peso salvo em "+fmtD(d)+"."); },
   "add-weight":()=>{ const v=num($("#w-kg").value), d=$("#w-date").value; if(!d) return toast("Escolha a data."); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+d,{date:d,kg:v}); toast("Peso salvo em "+fmtD(d)+"."); },
   "del-weight":el=>{ del("w_"+el.dataset.id); toast("Registro apagado."); },
-  "all-hist":()=>{S.ui.allHist=true;render();},
+  "hist-open":()=>{ S.tab="historico"; render(); window.scrollTo(0,0); },
   "past-toggle":()=>{S.ui.pastForm=!S.ui.pastForm;render();},
   "ci-day":el=>{ const tl=$("#tl"); if(tl && el.classList.contains("tl-d")){ tl.scrollTo({left:tlLeftFor(tl,el),behavior:"smooth"}); return; } S.ui.ciDay=el.dataset.v==="today"?null:el.dataset.v; S.ui.actOpen=null; S.ui.actMode=null; if(el.dataset.v==="today") S.ui.tlScroll=null; render(); },
   "step-t":el=>stepTime(el),
