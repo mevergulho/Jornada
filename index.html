@@ -193,6 +193,22 @@ input[type="date"],input[type="time"]{min-width:0;max-width:100%;-webkit-appeara
 .panel > label.f,.panel .tile > label.f{flex:none}
 .thumb{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
 .good-t{color:var(--good);font-weight:600}
+.tl{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 8px;margin:0 -2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-top:8px}
+.tl::-webkit-scrollbar{display:none}
+.tl-d{flex:0 0 52px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 9px;border-radius:16px;background:var(--glass-2);border:1px solid var(--glass-line);color:var(--fg);cursor:pointer;box-shadow:none;min-height:0}
+.tl-d span{font-size:11px;color:var(--muted);text-transform:capitalize}
+.tl-d b{font-family:var(--display);font-size:18px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tl-d.fut{opacity:.6}
+.tl-d.today span{color:var(--accent);font-weight:700}
+.tl-d[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);box-shadow:0 0 14px -4px var(--neon);opacity:1}
+.tl-d[aria-selected="true"] span{color:inherit;opacity:.85}
+.tl-m{width:10px;height:10px;border-radius:50%;background:conic-gradient(var(--accent) var(--f),var(--surface-2) 0);display:block}
+.tl-m[data-full]{background:var(--accent);box-shadow:0 0 6px var(--neon)}
+.tl-m.none{background:transparent;border:1px dashed var(--line)}
+.tl-d[aria-selected="true"] .tl-m{background:conic-gradient(currentColor var(--f),color-mix(in srgb,currentColor 30%,transparent) 0)}
+.tl-d[aria-selected="true"] .tl-m[data-full]{background:currentColor}
+.tl-d[aria-selected="true"] .tl-m.none{border-color:currentColor}
+.fut-day .tile{opacity:.55}
 .tpick{display:inline-flex;align-items:center;gap:2px;background:var(--glass-2);border:1px solid var(--glass-line);border-radius:14px;padding:2px 6px}
 .tcol{display:flex;flex-direction:column;align-items:center}
 .tpick b,.dpick b{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums;line-height:1.1;min-width:2ch;text-align:center}
@@ -469,32 +485,38 @@ function viewHoje(){
   return h;
 }
 function weightBlock(d,isY){ const ws=weights(), tw=ws.find(w=>w.date===d), last=ws.filter(w=>w.date<d).slice(-1)[0];
-  let h='<span class="label">Peso · opcional</span><div class="row" style="flex-wrap:nowrap"><label class="f">Peso de '+(isY?"ontem":"hoje")+' (kg)<input id="w-today" inputmode="decimal" placeholder="'+(last?"último: "+kg(last.kg):"ex.: 98,4")+'" value="'+(tw?kg(tw.kg):"")+'"></label><button class="primary" data-act="save-weight" style="align-self:flex-end">'+(tw?"Atualizar":"Registrar")+'</button></div>';
+  let h='<span class="label">Peso · opcional</span><div class="row" style="flex-wrap:nowrap"><label class="f">Peso '+(d===today()?"de hoje":isY?"de ontem":"de "+fmtD(d))+' (kg)<input id="w-today" inputmode="decimal" placeholder="'+(last?"último: "+kg(last.kg):"ex.: 98,4")+'" value="'+(tw?kg(tw.kg):"")+'"></label><button class="primary" data-act="save-weight" style="align-self:flex-end">'+(tw?"Atualizar":"Registrar")+'</button></div>';
   h+='<p class="small muted">Não precisa pesar todo dia. O peso oscila de um dia para o outro, o que conta é a tendência no gráfico.</p>';
   if(S.ui.pastForm) h+=pastForm(addDays(today(),-1));
   h+='<div><button class="ghost sm" style="padding-left:0" data-act="past-toggle">'+(S.ui.pastForm?"Fechar":"Adicionar peso de outro dia")+'</button></div>';
   return h; }
-function ciDay(){ const y=addDays(today(),-1); return S.ui.ciDay===y?y:today(); }
+function ciDay(){ const v=S.ui.ciDay, t=today(); return v && v>=addDays(t,-7) && v<=addDays(t,7) ? v : t; }
+const isFuture = d => d>today();
+// week timeline: 7 days back, today in the middle, 7 days ahead
+function timeline(p,td){ const sel=ciDay(); let h='<div class="tl" id="tl" role="tablist" aria-label="Dias">';
+  for(let i=-7;i<=7;i++){ const d=addDays(td,i), fut=i>0, st=(!fut && (!p.startDate||p.startDate<=d))?ciStats(p,d):null;
+    const f=st&&st.total?st.done/st.total:0, mark=fut||!st?'<i class="tl-m none"></i>':'<i class="tl-m" style="--f:'+Math.round(f*100)+'%"'+(f===1?' data-full="1"':'')+'></i>';
+    h+='<button class="tl-d'+(i===0?' today':'')+(fut?' fut':'')+'" data-act="ci-day" data-v="'+d+'" role="tab" aria-selected="'+(d===sel)+'" aria-label="'+esc(cap(WEEK[pd(d).getDay()]))+', '+fmtD(d)+'"><span>'+(i===0?"Hoje":WEEK[pd(d).getDay()].slice(0,3))+'</span><b>'+pd(d).getDate()+'</b>'+mark+'</button>'; }
+  return h+'</div>'; }
 function ciStats(p,d){ const c=checkin(d);
   const sup=(p.supplements||[]).filter(s=>s.freq==="daily" || (s.freq==="monthly" && monthlyDue(s,d)) || c.taken[s.id]);
   const acts=activities(p).filter(a=>(a.days||[]).includes(pd(d).getDay()) || (c.act&&c.act[a.id]));
   const total=sup.length+(penDay(p,d)?1:0)+acts.length, done=sup.filter(s=>c.taken[s.id]).length+(penDay(p,d)&&c.pen?1:0)+acts.filter(a=>c.act&&c.act[a.id]).length;
   return {c,sup,acts,total,done}; }
 function checkinCard(p,td){
-  const yd=addDays(td,-1), started=!p.startDate||p.startDate<=yd, ys=started?ciStats(p,yd):{total:0,done:0};
-  const yOpen=ys.total>0&&ys.done<ys.total, d=ciDay(), isY=d===yd;
+  const yd=addDays(td,-1), d=ciDay(), isY=d===yd, isT=d===td, fut=isFuture(d);
   const {c,sup,acts,total,done}=ciStats(p,d);
-  let h='<div class="card"><div class="row between"><div><h3>Diário de '+(isY?"ontem":"hoje")+'</h3><span class="small muted">'+esc(cap(WEEK[pd(d).getDay()]))+', '+fmtD(d)+'</span></div><span class="small muted num">'+done+' de '+total+'</span></div>';
-  if(yOpen||isY) h+='<div class="chips"><button class="chip" data-act="ci-day" data-v="today" aria-pressed="'+!isY+'">Hoje</button><button class="chip" data-act="ci-day" data-v="y" aria-pressed="'+isY+'">Ontem'+(yOpen?' · '+(ys.total-ys.done)+' em aberto':' · completo')+'</button></div>';
+  let h=timeline(p,td)+'<div class="card'+(fut?' fut-day':'')+'"><div class="row between"><div><h3>Diário'+(isT?" de hoje":isY?" de ontem":"")+'</h3><span class="small muted">'+esc(cap(WEEK[pd(d).getDay()]))+', '+fmtD(d)+'</span></div>'+(fut?'<span class="small muted">ainda não chegou</span>':'<span class="small muted num">'+done+' de '+total+'</span>')+'</div>';
+  if(!isT) h+='<div><button class="ghost sm" style="padding-left:0" data-act="ci-day" data-v="today">Voltar para hoje</button></div>';
   if(sup.length||penDay(p,d)){ h+='<span class="label">Vitaminas'+(penDay(p,d)?' e caneta':'')+'</span><div class="tiles">';
     if(penDay(p,d)){ const pn=pen(p); h+=checkRow("pen","Caneta"+(pn.dose?" "+pn.dose:""),"aplicação",c.pen); }
     sup.forEach(s=>{ h+=checkRow(s.id,s.name,s.freq==="monthly"?"mensal · dia "+monthDay(s):(s.times||[]).join(" · "),!!c.taken[s.id]); });
     h+='</div>'; }
   if(acts.length){ h+='<span class="label">Atividade física</span><div class="tiles">'+acts.map(a=>actTile(a,c)).join("")+'</div>';
     const open=acts.find(a=>a.id===S.ui.actOpen); if(open) h+=actPanel(open,c); }
-  if(!total) h+='<p class="small muted">Nada para '+(isY?"ontem":"hoje")+'. Adicione vitaminas e atividades no Perfil.</p>';
+  if(!total) h+='<p class="small muted">Nada para '+(isT?"hoje":isY?"ontem":"este dia")+'. Adicione vitaminas e atividades no Perfil.</p>';
   h+='<details'+(S.ui.symOpen?' open':'')+' id="symd"><summary>Sintomas e anotação'+(c.symptoms.length||c.note?' <span class="pill">'+(c.symptoms.length?c.symptoms.length+" marcado"+(c.symptoms.length>1?"s":""):"anotado")+'</span>':'')+'</summary><div class="stack" style="gap:10px;margin-top:10px"><div class="chips">'+SYMPTOMS.map(s=>'<button class="chip" data-act="sym" data-v="'+esc(s)+'" aria-pressed="'+(c.symptoms.includes(s))+'">'+esc(s)+'</button>').join("")+'</div>';
-  h+='<textarea id="note" aria-label="Anotação do dia" placeholder="Como foi o dia…">'+esc(c.note)+'</textarea><div><button class="sm" data-act="save-note">Salvar anotação</button></div></div></details>'+weightBlock(d,isY)+'</div>';
+  h+='<textarea id="note" aria-label="Anotação do dia" placeholder="Como foi o dia…">'+esc(c.note)+'</textarea><div><button class="sm" data-act="save-note">Salvar anotação</button></div></div></details>'+(fut?'':weightBlock(d,isY))+'</div>';
   // rest / sick message
   const st=Object.values(c.act||{}).map(x=>x.status);
   const m2=st.includes("sick")?SICK_MSG:st.includes("rest")?REST_MSG:null;
@@ -928,13 +950,13 @@ const ACT={
   "del-weight":el=>{ del("w_"+el.dataset.id); toast("Registro apagado."); },
   "all-hist":()=>{S.ui.allHist=true;render();},
   "past-toggle":()=>{S.ui.pastForm=!S.ui.pastForm;render();},
-  "ci-day":el=>{ S.ui.ciDay=el.dataset.v==="y"?addDays(today(),-1):null; S.ui.actOpen=null; S.ui.actMode=null; render(); },
+  "ci-day":el=>{ S.ui.ciDay=el.dataset.v==="today"?null:el.dataset.v; S.ui.actOpen=null; S.ui.actMode=null; if(el.dataset.v==="today") S.ui.tlScroll=null; render(); },
   "step-t":el=>stepTime(el),
   "step-d":el=>stepDur(el),
   "clear-t":el=>{ const inp=document.getElementById(el.dataset.for); if(!inp) return; inp.value=""; ["h","m"].forEach(u=>{ const x=document.querySelector('[data-show="'+inp.id+'-'+u+'"]'); if(x) x.textContent="--"; }); },
-  "take":el=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); const id=el.dataset.id; if(id==="pen") c.pen=!c.pen; else c.taken[id]=!c.taken[id]; if(id==="pen") c.taken.pen=c.pen; put("c_"+d,c); },
-  "sym":el=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))), v=el.dataset.v; c.symptoms=c.symptoms.includes(v)?c.symptoms.filter(s=>s!==v):c.symptoms.concat(v); put("c_"+d,c); },
-  "save-note":()=>{ const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); c.note=$("#note").value; put("c_"+d,c); toast("Anotação salva."); },
+  "take":el=>{ if(isFuture(ciDay())) return toast("Esse dia ainda não chegou."); const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); const id=el.dataset.id; if(id==="pen") c.pen=!c.pen; else c.taken[id]=!c.taken[id]; if(id==="pen") c.taken.pen=c.pen; put("c_"+d,c); },
+  "sym":el=>{ if(isFuture(ciDay())) return toast("Esse dia ainda não chegou."); const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))), v=el.dataset.v; c.symptoms=c.symptoms.includes(v)?c.symptoms.filter(s=>s!==v):c.symptoms.concat(v); put("c_"+d,c); },
+  "save-note":()=>{ if(isFuture(ciDay())) return toast("Esse dia ainda não chegou."); const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); c.note=$("#note").value; put("c_"+d,c); toast("Anotação salva."); },
   "new-evol":()=>{S.ui.evolForm=true;render();}, "cancel-evol":()=>{S.ui.evolForm=false;render();},
   "save-evol":async el=>{
     const d=$("#e-date").value||today(); const e={date:d,photos:{}};
@@ -985,7 +1007,7 @@ const ACT={
   "share-save":async el=>{ const c=S.ui.shareCanvas; if(!c||!S.downloads) return; el.disabled=true; try{ const blob=await new Promise(r=>c.toBlob(r,"image/png")); await S.downloads.save({filename:"jornada-antes-e-depois.png",data:blob}); toast("Pronto."); }catch(e){ const code=e&&e.code; toast(code==="declined"?"Download cancelado.":code==="host_unavailable"?"Este app não salva arquivos. Abra no navegador para baixar.":"Não consegui salvar a imagem."); } el.disabled=false; },
   "mode":el=>{ const v=el.dataset.v; S.ui.mode=v; try{ localStorage.setItem("jornada-mode",v); }catch(e){} quickProfile({mode:v}); },
   "palette":el=>{ const v=el.dataset.v; S.ui.palette=v; lsSet(v); quickProfile({palette:v}); },
-  "act-open":el=>{ const id=el.dataset.id; S.ui.actOpen=S.ui.actOpen===id?null:id; S.ui.actMode=null; S.ui.actRate=null; render(); },
+  "act-open":el=>{ if(isFuture(ciDay())) return toast("Esse dia ainda não chegou."); const id=el.dataset.id; S.ui.actOpen=S.ui.actOpen===id?null:id; S.ui.actMode=null; S.ui.actRate=null; render(); },
   "act-close":()=>{ S.ui.actOpen=null; S.ui.actMode=null; render(); },
   "act-mode":el=>{ S.ui.actMode=el.dataset.v; S.ui.actRate=null; render(); },
   "act-rate":el=>{ S.ui.actRate=Number(el.dataset.v); const m=$("#act-min"), n=$("#act-note"); const mv=m&&m.value, nv=n&&n.value; render(); if($("#act-min")){ $("#act-min").value=mv; const sh=document.querySelector('[data-show="act-min"]'); if(sh) sh.textContent=mv||0; } if($("#act-note")) $("#act-note").value=nv; },
@@ -1023,6 +1045,7 @@ function afterRender(){
   const mp=$("#meal-photo"); if(mp) mp.onchange=async()=>{ const f=mp.files[0]; if(!f) return; readMeal(); try{ const b=await compress(f); const m=S.ui.meal; if(m.photoUrl) URL.revokeObjectURL(m.photoUrl); m.photo=b; m.photoUrl=URL.createObjectURL(b); render(); }catch(e){ toast("Não consegui abrir essa imagem."); } };
   if(S.ui.share && $("#share-img")) drawShare();
   const sc=$("#share-custom"); if(sc) sc.oninput=()=>{ S.ui.share.custom=sc.value.slice(0,PHRASE_MAX); const n=$("#share-count"); if(n) n.textContent=S.ui.share.custom.length+"/"+PHRASE_MAX; clearTimeout(S.ui.shareT); S.ui.shareT=setTimeout(drawShare,250); };
+  const tl=$("#tl"); if(tl){ if(S.ui.tlScroll!=null) tl.scrollLeft=S.ui.tlScroll; else { const t=tl.querySelector(".today"); if(t) tl.scrollLeft=t.offsetLeft-(tl.clientWidth-t.offsetWidth)/2; } tl.onscroll=()=>{ S.ui.tlScroll=tl.scrollLeft; }; }
   const sd=$("#symd"); if(sd) sd.ontoggle=()=>{ S.ui.symOpen=sd.open; };
   ["cmpA","cmpB"].forEach(id=>{ const el=$("#"+id); if(el) el.onchange=()=>{ S.ui[id]=el.value; render(); }; });
 }
