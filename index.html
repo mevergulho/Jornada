@@ -199,7 +199,7 @@ input[type="date"],input[type="time"]{min-width:0;max-width:100%;-webkit-appeara
 .good-t{color:var(--good);font-weight:600}
 .tl{position:relative;display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px calc(50% - 26px) 10px;margin:0 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
 .tl::-webkit-scrollbar{display:none}
-.tl-d{flex:0 0 52px;scroll-snap-align:center;scroll-snap-stop:normal;transition:transform .12s,opacity .12s;transform-origin:50% 50%;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 9px;border-radius:16px;background:var(--glass-2);border:1px solid var(--glass-line);color:var(--fg);cursor:pointer;box-shadow:none;min-height:0}
+.tl-d{flex:0 0 52px;scroll-snap-align:center;scroll-snap-stop:normal;transition:background .2s,color .2s,border-color .2s;will-change:transform;transform-origin:50% 50%;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 9px;border-radius:16px;background:var(--glass-2);border:1px solid var(--glass-line);color:var(--fg);cursor:pointer;box-shadow:none;min-height:0}
 .tl-d span{font-size:11px;color:var(--muted);text-transform:capitalize}
 .tl-d b{font-family:var(--display);font-size:18px;line-height:1.1;font-variant-numeric:tabular-nums}
 .tl-d.fut{opacity:.6}
@@ -213,6 +213,10 @@ input[type="date"],input[type="time"]{min-width:0;max-width:100%;-webkit-appeara
 .tl-d[aria-selected="true"] .tl-m[data-full]{background:currentColor}
 .tl-d[aria-selected="true"] .tl-m.none{border-color:currentColor}
 .fut-day .tile{opacity:.55}
+#diary.d-anim>*{animation:dIn .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes dIn{from{opacity:.35;transform:translateX(var(--dx))}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#diary.d-anim>*{animation:none}}
+.today-chip{display:inline-flex;align-items:center;gap:2px;padding:5px 10px;min-height:0;border-radius:999px;font-size:12px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--glass));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--glass-line));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 3px 12px -8px var(--neon);cursor:pointer}
 .tpick{display:inline-flex;align-items:center;gap:2px;background:var(--glass-2);border:1px solid var(--glass-line);border-radius:14px;padding:2px 6px}
 .tcol{display:flex;flex-direction:column;align-items:center}
 .tpick b,.dpick b{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums;line-height:1.1;min-width:2ch;text-align:center}
@@ -462,7 +466,7 @@ function render(){
   $("#app").innerHTML=html;
   afterRender();
 }
-function backTarget(){ if(S.tab==="historico") return "insights"; if(S.tab==="perfil" && profile()) return S.prevTab||"hoje"; if(S.tab==="hoje" && profile() && ciDay()!==today()) return "today"; return null; }
+function backTarget(){ if(S.tab==="historico") return "insights"; if(S.tab==="perfil" && profile()) return S.prevTab||"hoje"; return null; }
 function renderTabs(){
   const bk=$("#back"); if(bk) bk.hidden=!backTarget();
   const t=[["hoje","Hoje"],["insights","Progresso"],["corpo","Registros"],["consultas","Consultas"]];
@@ -483,7 +487,7 @@ function viewHoje(){
   const an=anniv(p,d);
   if(an && an.left===0){ const mv=last?moved(p,last.kg):0; h+='<div class="msg"><span class="label">Aniversário da jornada</span><b style="font-family:var(--display);font-size:18px">Hoje você completa '+esc(annivLabel(an.months))+' de jornada.</b>'+(mv>0?'<span>Já são '+kg(mv)+' kg '+(isGain(p)?"a mais":"a menos")+' desde '+fmtD(p.startDate)+'.</span>':'')+'</div>'; }
   // check-in (today, or yesterday when it was left open)
-  h+=checkinCard(p,d);
+  h+=timeline(p,d)+'<div id="diary">'+checkinCard(p,d)+'</div>';
   h+=insightMini(p,ws);
   const rem=reminders(p,d);
   if(rem.length) h+='<div class="card"><h3>Lembretes</h3><div class="tiles">'+rem.map(remTile).join("")+'</div></div>';
@@ -502,13 +506,18 @@ const isFuture = d => d>today();
 // day wheel: whatever day sits in the middle becomes the selected day
 const tlLeftFor=(tl,el)=>el.offsetLeft-(tl.clientWidth-el.offsetWidth)/2;
 function tlNearest(tl){ const c=tl.scrollLeft+tl.clientWidth/2; let best=null,bd=1e9; tl.querySelectorAll(".tl-d").forEach(el=>{ const dd=Math.abs(el.offsetLeft+el.offsetWidth/2-c); el.style.transform="scale("+(1-Math.min(dd/260,.22)).toFixed(3)+")"; el.style.opacity=(1-Math.min(dd/320,.55)).toFixed(2); if(dd<bd){bd=dd;best=el;} }); return best; }
+// redraw only the diary card, sliding in from the side the person is dragging to
+function swapDiary(dir){ const box=$("#diary"), p=profile(); if(!box||!p) return; box.innerHTML=checkinCard(p,today());
+  box.style.setProperty("--dx",(dir>0?28:-28)+"px"); box.classList.remove("d-anim"); void box.offsetWidth; box.classList.add("d-anim");
+  const sd=$("#symd"); if(sd) sd.ontoggle=()=>{ S.ui.symOpen=sd.open; };
+  const bk=$("#back"); if(bk) bk.hidden=!backTarget(); }
 function wheelInit(tl){
   const sel=tl.querySelector('[aria-selected="true"]')||tl.querySelector(".today");
   tl.scrollLeft = S.ui.tlScroll!=null ? S.ui.tlScroll : tlLeftFor(tl,sel);
   tlNearest(tl);
-  let tmr=null;
-  tl.onscroll=()=>{ if(!tl.isConnected) return; S.ui.tlScroll=tl.scrollLeft; const n=tlNearest(tl); tl.querySelectorAll(".tl-d").forEach(el=>el.setAttribute("aria-selected",String(el===n)));
-    clearTimeout(tmr); tmr=setTimeout(()=>{ if(!tl.isConnected) return; const v=n&&n.dataset.v; if(v && v!==ciDay()){ S.ui.ciDay=v===today()?null:v; S.ui.actOpen=null; S.ui.actMode=null; S.ui.tlScroll=tlLeftFor(tl,n); render(); } },160); };
+  let raf=0;
+  tl.onscroll=()=>{ if(!tl.isConnected||raf) return; raf=requestAnimationFrame(()=>{ raf=0; if(!tl.isConnected) return; S.ui.tlScroll=tl.scrollLeft; const n=tlNearest(tl); tl.querySelectorAll(".tl-d").forEach(el=>el.setAttribute("aria-selected",String(el===n)));
+    const v=n&&n.dataset.v, cur=ciDay(); if(v && v!==cur){ S.ui.ciDay=v===today()?null:v; S.ui.actOpen=null; S.ui.actMode=null; swapDiary(v>cur?1:-1); } }); };
 }
 // week timeline: 7 days back, today in the middle, 7 days ahead
 function timeline(p,td){ const sel=ciDay(); let h='<div class="tl" id="tl" role="tablist" aria-label="Dias">';
@@ -524,7 +533,9 @@ function ciStats(p,d){ const c=checkin(d);
 function checkinCard(p,td){
   const yd=addDays(td,-1), d=ciDay(), isY=d===yd, isT=d===td, fut=isFuture(d);
   const {c,sup,acts,total,done}=ciStats(p,d);
-  let h=timeline(p,td)+'<div class="card'+(fut?' fut-day':'')+'"><div class="row between"><div><h3>Diário'+(isT?" de hoje":isY?" de ontem":"")+'</h3><span class="small muted">'+esc(cap(WEEK[pd(d).getDay()]))+', '+fmtD(d)+'</span></div>'+(fut?'<span class="small muted">ainda não chegou</span>':'<span class="small muted num">'+done+' de '+total+'</span>')+'</div>';
+  const cnt=fut?'<span class="small muted">ainda não chegou</span>':'<span class="small muted num">'+done+' de '+total+'</span>';
+  const tbtn=isT?'':'<button class="today-chip" data-act="go-today" aria-label="Ir para hoje">'+(fut?'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Hoje':'Hoje<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>')+'</button>';
+  let h='<div class="card'+(fut?' fut-day':'')+'"><div class="row between" style="align-items:flex-start"><div><h3>Diário'+(isT?" de hoje":isY?" de ontem":"")+'</h3><span class="small muted">'+esc(cap(WEEK[pd(d).getDay()]))+', '+fmtD(d)+'</span></div><div class="stack" style="gap:6px;align-items:flex-end">'+tbtn+cnt+'</div></div>';
   if(sup.length||penDay(p,d)){ h+='<span class="label">Vitaminas'+(penDay(p,d)?' e caneta':'')+'</span><div class="tiles">';
     if(penDay(p,d)){ const pn=pen(p); h+=checkRow("pen","Caneta"+(pn.dose?" "+pn.dose:""),"aplicação",c.pen); }
     sup.forEach(s=>{ h+=checkRow(s.id,s.name,s.freq==="monthly"?"mensal · dia "+monthDay(s):(s.times||[]).join(" · "),!!c.taken[s.id]); });
@@ -984,6 +995,7 @@ const ACT={
   "add-weight":()=>{ const v=num($("#w-kg").value), d=$("#w-date").value; if(!d) return toast("Escolha a data."); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+d,{date:d,kg:v}); toast("Peso salvo em "+fmtD(d)+"."); },
   "del-weight":el=>{ del("w_"+el.dataset.id); toast("Registro apagado."); },
   "back":()=>{ const t=backTarget(); if(!t) return; if(t==="today"){ S.ui.ciDay=null; S.ui.tlScroll=null; S.ui.actOpen=null; S.ui.actMode=null; } else { S.tab=t; S.ui.evolForm=false; S.ui.apptForm=null; } render(); window.scrollTo(0,0); },
+  "go-today":()=>{ const tl=$("#tl"), t=tl&&tl.querySelector(".today"); if(t){ tl.scrollTo({left:tlLeftFor(tl,t),behavior:"smooth"}); } else { S.ui.ciDay=null; render(); } },
   "hist-open":()=>{ S.tab="historico"; render(); window.scrollTo(0,0); },
   "past-toggle":()=>{S.ui.pastForm=!S.ui.pastForm;render();},
   "ci-day":el=>{ const tl=$("#tl"); if(tl && el.classList.contains("tl-d")){ tl.scrollTo({left:tlLeftFor(tl,el),behavior:"smooth"}); return; } S.ui.ciDay=el.dataset.v==="today"?null:el.dataset.v; S.ui.actOpen=null; S.ui.actMode=null; if(el.dataset.v==="today") S.ui.tlScroll=null; render(); },
