@@ -674,9 +674,9 @@ function pickMsg(p,d){ const ts=treatTypes(p); const pool=MSGS.filter(m=>m.t==="
 
 // Progresso = Peso + Insights in one screen, in the order Maria chose
 function viewProgresso(){ const parts={}; (viewInsights()+viewPeso()).split("<!--§").slice(1).forEach(x=>{ const i=x.indexOf("-->"); parts[x.slice(0,i)]=x.slice(i+3); });
-  return ["goal","current","weekly","when","stats","act","vits","feel","food","meas","add","hist"].map(k=>parts[k]||"").join(""); }
+  return ["goal","current","weekly","when","stats","act","vits","feel","food","meas","add"].map(k=>parts[k]||"").join(""); }
 function viewHistorico(){ const p=profile(), ws=weights(), g=sgn(p), rev=[...ws].reverse();
-  let h='<div class="card"><h2>Histórico completo</h2><p class="small muted">'+rev.length+' registro'+(rev.length===1?"":"s")+' de peso.</p></div><div class="card"><div class="list">';
+  let h='<div class="card"><h2>Histórico</h2><p class="small muted">'+rev.length+' registro'+(rev.length===1?"":"s")+' de peso.</p></div><div class="card"><div class="list">';
   rev.forEach((w,i)=>{ const prev=rev[i+1], dlt=prev?w.kg-prev.kg:null; h+='<div class="li"><span class="grow">'+fmtD(w.date)+' <span class="small muted">'+pd(w.date).getFullYear()+'</span></span>'+(dlt!==null?'<span class="small num" style="color:'+(dlt*g>=0?"var(--good)":"var(--bad)")+'">'+(dlt>0?"+":"")+kg(dlt)+'</span>':'')+'<b class="num">'+kg(w.kg)+' kg</b><button class="ghost sm danger" data-act="del-weight" data-id="'+w.date+'" aria-label="Apagar registro de '+fmtD(w.date)+'">Apagar</button></div>'; });
   if(!rev.length) h+='<p class="muted small">Nenhum registro ainda.</p>';
   return h+'</div></div>'; }
@@ -687,7 +687,7 @@ function viewPeso(){
   const pr=projection(p,ws), mv=moved(p,last.kg);
   let h='<!--§current-->'+'<div class="card"><div class="row between"><div><span class="label">Peso atual</span><div class="big">'+kg(last.kg)+' kg</div></div><div style="text-align:right"><span class="label">Meta</span><div class="big" style="color:var(--goal)">'+kg(p.goalWeight)+' kg</div></div></div>';
   h+=chart(p,ws,pr);
-  h+='<div class="row small muted"><span>— peso</span><span style="color:var(--goal)">- - meta</span><span>··· projeção</span>'+(treatments(p).some(treatStart)?'<span>| início de tratamento</span>':'')+'</div></div>';
+  h+='<div class="row small muted"><span>— peso</span><span style="color:var(--goal)">- - meta</span><span>··· projeção</span>'+(treatments(p).some(treatStart)?'<span>| início de tratamento</span>':'')+'</div>'+(ws.length?'<div class="row" style="justify-content:flex-end;margin-top:4px"><button class="today-chip" data-act="hist-open">Histórico<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>':'')+'</div>';
   h+='<!--§when-->';
   h+='<div class="card"><h3>Quando você chega na meta</h3>';
   if(!pr || pr.status==="pouco") h+='<p class="muted">Registre o peso por pelo menos uma semana para ver a previsão.</p>';
