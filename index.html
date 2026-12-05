@@ -676,7 +676,7 @@ function pickMsg(p,d){ const ts=treatTypes(p); const pool=MSGS.filter(m=>m.t==="
 
 // Progresso = Peso + Insights in one screen, in the order Maria chose
 function viewProgresso(){ const parts={}; (viewInsights()+viewPeso()).split("<!--§").slice(1).forEach(x=>{ const i=x.indexOf("-->"); parts[x.slice(0,i)]=x.slice(i+3); });
-  return ["goal","weekly","when","stats","act","vits","feel","food","meas"].map(k=>parts[k]||"").join(""); }
+  return ["goal","when","stats","weekly","act","vits","feel","food","meas"].map(k=>parts[k]||"").join(""); }
 function viewHistorico(){ const p=profile(), ws=weights(), g=sgn(p), rev=[...ws].reverse();
   let h='<div class="card"><h2>Histórico</h2><p class="small muted">'+rev.length+' registro'+(rev.length===1?"":"s")+' de peso.</p></div><div class="card"><h3>Adicionar peso ao histórico</h3><p class="small muted">Para pesos de dias anteriores, desde o início da sua jornada.</p>'+pastForm(addDays(today(),-1))+'</div><div class="card"><div class="list">';
   rev.forEach((w,i)=>{ const prev=rev[i+1], dlt=prev?w.kg-prev.kg:null; h+='<div class="li"><span class="grow">'+fmtD(w.date)+' <span class="small muted">'+pd(w.date).getFullYear()+'</span></span>'+(dlt!==null?'<span class="small num" style="color:'+(dlt*g>=0?"var(--good)":"var(--bad)")+'">'+(dlt>0?"+":"")+kg(dlt)+'</span>':'')+'<b class="num">'+kg(w.kg)+' kg</b><button class="ghost sm danger" data-act="del-weight" data-id="'+w.date+'" aria-label="Apagar registro de '+fmtD(w.date)+'">Apagar</button></div>'; });
