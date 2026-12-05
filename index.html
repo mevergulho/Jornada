@@ -462,14 +462,14 @@ function render(){
   let html="";
   if(S.mode==="memory") html+='<div class="notice">Este navegador não permite salvar dados. Abra o Jornada pelo Safari ou pelo ícone na tela de início.</div>';
   if(!p && S.tab!=="perfil"){ html+=viewWelcome(); }
-  else html+=({hoje:viewHoje,peso:viewProgresso,insights:viewProgresso,historico:viewHistorico,corpo:viewCorpo,consultas:viewConsultas,perfil:viewPerfil}[S.tab])();
+  else html+=({hoje:viewHoje,peso:viewProgresso,insights:viewProgresso,historico:viewHistorico,corpo:viewCorpo,medidas:viewMedidas,consultas:viewConsultas,perfil:viewPerfil}[S.tab])();
   $("#app").innerHTML=html;
   afterRender();
 }
-function backTarget(){ if(S.tab==="historico") return "insights"; if(S.tab==="perfil" && profile()) return S.prevTab||"hoje"; return null; }
+function backTarget(){ if(S.tab==="historico"||S.tab==="corpo") return "insights"; if(S.tab==="medidas") return "hoje"; if(S.tab==="perfil" && profile()) return S.prevTab||"hoje"; return null; }
 function renderTabs(){
   const bk=$("#back"); if(bk) bk.hidden=!backTarget();
-  const t=[["hoje","Hoje"],["insights","Progresso"],["corpo","Registros"],["consultas","Consultas"]];
+  const t=[["hoje","Hoje"],["insights","Progresso"],["consultas","Consultas"]];
   const me=$("#me"); if(me){ if(S.tab==="perfil") me.setAttribute("aria-current","page"); else me.removeAttribute("aria-current"); }
   $("#tabs").innerHTML=t.map(([k,l])=>'<button data-tab="'+k+'"'+(S.tab===k?' aria-current="page"':'')+'>'+ICON[k]+'<span>'+l+'</span></button>').join("");
 }
@@ -496,7 +496,7 @@ function viewHoje(){
   return h;
 }
 function weightBlock(d,isY){ const ws=weights(), tw=ws.find(w=>w.date===d), last=ws.filter(w=>w.date<d).slice(-1)[0];
-  let h='<span class="label">Peso · opcional</span><div class="row" style="flex-wrap:nowrap"><label class="f">Peso '+(d===today()?"de hoje":isY?"de ontem":"de "+fmtD(d))+' (kg)<input id="w-today" inputmode="decimal" placeholder="'+(last?"último: "+kg(last.kg):"ex.: 98,4")+'" value="'+(tw?kg(tw.kg):"")+'"></label><button class="primary" data-act="save-weight" style="align-self:flex-end">'+(tw?"Atualizar":"Registrar")+'</button></div>';
+  let h='<span class="label">Peso e medidas · opcional</span><div class="row" style="flex-wrap:nowrap"><label class="f">Peso '+(d===today()?"de hoje":isY?"de ontem":"de "+fmtD(d))+' (kg)<input id="w-today" inputmode="decimal" placeholder="'+(last?"último: "+kg(last.kg):"ex.: 98,4")+'" value="'+(tw?kg(tw.kg):"")+'"></label><button class="primary" data-act="save-weight" style="align-self:flex-end">'+(tw?"Atualizar":"Registrar")+'</button></div><div><button class="today-chip" data-act="go-corpo" style="margin-top:2px"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg> Registrar medidas e fotos</button></div>';
   h+='<p class="small muted">Não precisa pesar todo dia. O peso oscila de um dia para o outro, o que conta é a tendência no gráfico.</p>';
   if(S.ui.pastForm) h+=pastForm(addDays(today(),-1));
   h+='<div><button class="ghost sm" style="padding-left:0" data-act="past-toggle">'+(S.ui.pastForm?"Fechar":"Adicionar peso de outro dia")+'</button></div>';
@@ -650,8 +650,10 @@ function viewInsights(){
   else { const mx=top[0][1]; h+='<div class="stack" style="gap:8px">'+top.map(([s,n])=>'<div class="hbar"><span class="small">'+esc(s)+'</span><span class="bar"><i style="width:'+Math.round(n/mx*100)+'%"></i></span><span class="small num muted">'+n+'</span></div>').join("")+'</div>'; }
   h+='</div>';
   h+='<!--§meas-->';
+  const REGBTN='<button class="today-chip" data-act="regs-open">Registros<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>';
+  if(evols().length<2) h+='<div class="card"><div class="row between"><h3>Medidas e fotos</h3>'+REGBTN+'</div><p class="small muted">'+(evols().length?'Com dois registros você vê aqui o que mudou.':'Registre medidas e fotos pelo Diário.')+'</p></div>';
   const ev=evols(); if(ev.length>=2){ const a=ev[ev.length-1], b=ev[0]; const rows=[["waist","Cintura","cm"],["hip","Quadril","cm"],["chest","Busto","cm"],["arm","Braço","cm"],["thigh","Coxa","cm"],["fat","Gordura","pts"],["lean","Massa magra","kg"]].filter(([k])=>a[k]!=null&&b[k]!=null);
-    if(rows.length) h+='<div class="card"><h3>Medidas desde '+fmtD(a.date)+'</h3><div class="tiles mini">'+rows.map(([k,l,u])=>{ const d=b[k]-a[k]; return '<div class="tile" style="align-items:center"><b class="big" style="font-size:20px">'+(d>0?"+":"")+kg(d)+'</b><span class="small muted">'+l+' ('+u+')</span></div>'; }).join("")+'</div></div>'; }
+    if(rows.length) h+='<div class="card"><div class="row between"><h3>Medidas desde '+fmtD(a.date)+'</h3>'+REGBTN+'</div><div class="tiles mini">'+rows.map(([k,l,u])=>{ const d=b[k]-a[k]; return '<div class="tile" style="align-items:center"><b class="big" style="font-size:20px">'+(d>0?"+":"")+kg(d)+'</b><span class="small muted">'+l+' ('+u+')</span></div>'; }).join("")+'</div></div>'; }
   return h;
 }
 function insights(p,ws){
@@ -753,7 +755,7 @@ function niceStep(r){ const c=[1,2,5,10,20,25,50]; return c.find(x=>x>=r)||50; }
 
 function viewCorpo(){
   const p=profile(), ev=evols(), every=Number(p.photoEvery||30), lastE=ev[0]&&ev[0].date;
-  let h='<div class="card"><div class="row between"><h2>Seus registros</h2><button class="primary sm" data-act="new-evol">Novo registro</button></div>';
+  let h='<div class="card"><div class="row between"><h2>Medidas e fotos</h2><button class="primary sm" data-act="go-corpo">Novo registro</button></div>';
   h+='<p class="small muted">Fotos, medidas e bioimpedância '+(every===60?"a cada dois meses":"uma vez por mês")+'. '+(lastE?'Próximo registro: '+fmtD(addDays(lastE,every))+'.':'Faça o primeiro registro para começar.')+'</p></div>';
   if(S.ui.evolForm) h+=evolForm();
   if(ev.length>=2){
@@ -885,6 +887,8 @@ async function drawShare(){
 }
 function photoUrl(e,k){ const id=e.photos&&e.photos[k]; return blobUrl(id); }
 function photoBox(e,k){ const u=photoUrl(e,k); return '<div class="photo">'+(u?'<img src="'+esc(u)+'" alt="Foto de '+fmtD(e.date)+'">':'Sem foto em '+fmtD(e.date))+'</div>'; }
+function viewMedidas(){ const p=profile(), every=Number(p.photoEvery||30), lastE=evols()[0]&&evols()[0].date;
+  return '<div class="card"><h2>Medidas e fotos</h2><p class="small muted">Fotos, medidas e bioimpedância '+(every===60?"a cada dois meses":"uma vez por mês")+'. '+(lastE?'Último registro: '+fmtD(lastE)+'.':'Este será o seu primeiro registro.')+'</p></div>'+evolForm(); }
 function evolForm(){
   const canPhoto=!!S.assets;
   const f=(id,l,ph)=>'<label class="f">'+l+'<input id="'+id+'" inputmode="decimal" placeholder="'+ph+'"></label>';
@@ -990,7 +994,7 @@ async function compress(file){
   return await new Promise(res=>c.toBlob(res,"image/jpeg",0.85));
 }
 const ACT={
-  "go-perfil":()=>{S.tab="perfil";render();}, "go-corpo":()=>{S.tab="corpo";S.ui.evolForm=true;render();}, "go-consultas":()=>{S.tab="consultas";render();},
+  "go-perfil":()=>{S.tab="perfil";render();}, "go-corpo":()=>{S.tab="medidas";render();window.scrollTo(0,0);}, "regs-open":()=>{S.tab="corpo";S.ui.evolForm=false;render();window.scrollTo(0,0);}, "go-consultas":()=>{S.tab="consultas";render();},
   "save-weight":()=>{ const v=num($("#w-today").value), d=ciDay(); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+d,{date:d,kg:v}); toast(d===today()?"Peso registrado.":"Peso salvo em "+fmtD(d)+"."); },
   "add-weight":()=>{ const v=num($("#w-kg").value), d=$("#w-date").value; if(!d) return toast("Escolha a data."); if(!v||v<25||v>400) return toast("Digite um peso entre 25 e 400 kg."); put("w_"+d,{date:d,kg:v}); toast("Peso salvo em "+fmtD(d)+"."); },
   "del-weight":el=>{ del("w_"+el.dataset.id); toast("Registro apagado."); },
@@ -1005,14 +1009,14 @@ const ACT={
   "take":el=>{ if(isFuture(ciDay())) return toast("Esse dia ainda não chegou."); const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); const id=el.dataset.id; if(id==="pen") c.pen=!c.pen; else c.taken[id]=!c.taken[id]; if(id==="pen") c.taken.pen=c.pen; put("c_"+d,c); },
   "sym":el=>{ if(isFuture(ciDay())) return toast("Esse dia ainda não chegou."); const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))), v=el.dataset.v; c.symptoms=c.symptoms.includes(v)?c.symptoms.filter(s=>s!==v):c.symptoms.concat(v); put("c_"+d,c); },
   "save-note":()=>{ if(isFuture(ciDay())) return toast("Esse dia ainda não chegou."); const d=ciDay(), c=JSON.parse(JSON.stringify(checkin(d))); c.note=$("#note").value; put("c_"+d,c); toast("Anotação salva."); },
-  "new-evol":()=>{S.ui.evolForm=true;render();}, "cancel-evol":()=>{S.ui.evolForm=false;render();},
+  "new-evol":()=>{S.ui.evolForm=true;render();}, "cancel-evol":()=>{S.ui.evolForm=false; if(S.tab==="medidas") S.tab="hoje"; render();},
   "save-evol":async el=>{
     const d=$("#e-date").value||today(); const e={date:d,photos:{}};
     [["waist","e-waist"],["hip","e-hip"],["chest","e-chest"],["arm","e-arm"],["thigh","e-thigh"],["fat","e-fat"],["lean","e-lean"]].forEach(([k,id])=>{ const v=num($("#"+id).value); if(v!==null) e[k]=v; });
     e.note=$("#e-note").value.trim();
     const files=[["front","e-front"],["side","e-side"]].map(([k,id])=>[k,$("#"+id)&&$("#"+id).files[0]]).filter(x=>x[1]);
     if(files.length && S.assets){ el.disabled=true; el.textContent="Enviando fotos…"; try{ for(const [k,f] of files){ const blob=await compress(f); const r=await S.assets.upload(blob); e.photos[k]=r.id; } }catch(err){ el.disabled=false; el.textContent="Salvar registro"; return toast("Não consegui enviar a foto. Tente uma imagem menor."); } }
-    S.ui.evolForm=false; put("e_"+rid(),e); toast("Registro salvo.");
+    S.ui.evolForm=false; put("e_"+rid(),e); toast("Registro salvo."); if(S.tab==="medidas"){ S.tab="hoje"; render(); window.scrollTo(0,0); }
   },
   "del-evol":el=>{ del(el.dataset.id); toast("Registro apagado."); },
   "new-appt":()=>{S.ui.apptForm="new";render();}, "edit-appt":el=>{S.ui.apptForm=el.dataset.id;render();}, "cancel-appt":()=>{S.ui.apptForm=null;render();},
