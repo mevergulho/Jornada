@@ -685,7 +685,8 @@ function viewPeso(){
   const b=bmi(last.kg,p.height), b0=bmi(p.startWeight,p.height), [bc,bl]=bmiClass(b);
   const ideal=25*(p.height/100)**2, excess=p.startWeight-ideal, ewl=!isGain(p)&&excess>0?(p.startWeight-last.kg)/excess*100:null;
   const pr=projection(p,ws), mv=moved(p,last.kg);
-  let h='<!--§current-->'+'<div class="card"><div class="row between"><div><span class="label">Peso atual</span><div class="big">'+kg(last.kg)+' kg</div></div><div style="text-align:right"><span class="label">Meta</span><div class="big" style="color:var(--goal)">'+kg(p.goalWeight)+' kg</div></div></div>';
+  const left=Math.max(0,(p.goalWeight-last.kg)*g);
+  let h='<!--§current-->'+'<div class="card"><div class="row between" style="align-items:baseline"><span class="label">'+(left>0?(isGain(p)?"Falta ganhar":"Faltam"):"Meta")+'</span><span class="big" style="color:var(--goal);font-size:28px">'+(left>0?kg(left)+' kg':'atingida')+'</span></div>';
   h+=chart(p,ws,pr);
   h+='<div class="row small muted"><span>— peso</span><span style="color:var(--goal)">- - meta</span><span>··· projeção</span>'+(treatments(p).some(treatStart)?'<span>| início de tratamento</span>':'')+'</div>'+(ws.length?'<div class="row" style="justify-content:flex-end;margin-top:4px"><button class="today-chip" data-act="hist-open">Histórico<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>':'')+'</div>';
   h+='<!--§when-->';
@@ -706,7 +707,6 @@ function viewPeso(){
     stat("IMC inicial",kg(b0),"")+
     stat(isGain(p)?"Total ganho":"Total perdido",kg(Math.max(0,mv))+" kg",kg(Math.max(0,mv)/p.startWeight*100)+"% do peso inicial")+
     (ewl!==null?stat("Excesso de peso perdido",kg(ewl,0)+"%","Peso de referência: IMC 25 ("+kg(ideal)+" kg)"):"")+
-    stat("Falta para a meta",kg(Math.max(0,(p.goalWeight-last.kg)*g))+" kg","")+
     stat("Dias de jornada",String(Math.max(0,diffDays(p.startDate,today()))),"desde "+fmtD(p.startDate))+
   '</div><p class="small muted">Classificação do IMC segundo a OMS.</p></div>';
   h+='<!--§add-->';
