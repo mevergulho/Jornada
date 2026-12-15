@@ -1218,7 +1218,7 @@ function viewLive(){ const s=S.ui.live; if(!s){ S.tab="treinos"; return viewTrei
       h+=setsH+'<input class="exnote" data-ssn="'+i+'" value="'+esc(it.note||"")+'" placeholder="Observação (ex.: banco na posição 4)" aria-label="Observação de '+esc(it.name)+'">';
       h+='<div class="row between"><button class="ghost sm" style="padding-left:0" data-act="ss-addset" data-i="'+i+'">+ Série</button><button class="ghost sm" data-act="ex-open" data-k="'+esc(exKey(it.name))+'" data-from="live">Histórico</button>'+(done?'':'<button class="ghost sm" data-act="ss-skip" data-i="'+i+'">Pular</button>')+'</div>'; }
     h+='</div>'; });
-  h+='<div class="card"><textarea id="ss-note" aria-label="Anotação do treino" placeholder="Anotação do treino (opcional)">'+esc(s.note||"")+'</textarea></div>';
+  h+='<div class="card"><textarea id="ss-note" aria-label="Anotação do treino" placeholder="Anotação do treino (opcional)">'+esc(s.note||"")+'</textarea><button class="primary lv-btn" data-act="lv-finish">'+(S.ui.lvEnd?'Toque de novo para finalizar':'Finalizar treino')+'</button></div>';
   return h; }
 function lvBanner(){ const s=S.ui.live; if(!s) return ""; const w=get("tr_"+s.wid);
   return '<button class="msg lv-banner" data-act="lv-resume"><span class="row between" style="flex-wrap:nowrap"><span><span class="label">Treino em andamento</span><br><b>'+esc(w?w.name:"Treino")+'</b></span><b class="lv-clock" data-lv-total>'+mmss(Date.now()-s.live.t0)+'</b></span><span class="small" style="color:var(--accent)">Voltar ao treino ›</span></button>'; }
