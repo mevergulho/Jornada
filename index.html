@@ -253,6 +253,10 @@ input[type="date"],input[type="time"]{min-width:0;max-width:100%;-webkit-appeara
 .exnote{font-size:16px;padding:8px 11px}
 .lv-clock{font-family:var(--display);font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent)}
 .lv-h{display:flex;align-items:center;gap:10px;width:100%;background:transparent!important;border:0;box-shadow:none;padding:0;text-align:left;color:var(--fg);font-weight:400}
+.lv-hr{display:flex;align-items:center;gap:12px}
+.lv-ck{flex:none;width:34px;height:34px;padding:0;border-radius:50%;border:2px solid var(--line);background:transparent;display:grid;place-items:center;color:var(--accent-fg)}
+.lv-ck[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);box-shadow:0 0 10px -2px var(--neon)}
+.lv-ck svg{width:16px;height:16px}
 .lv-ex .chev{flex:none;transition:transform .2s;color:var(--muted)} .lv-ex.open .chev{transform:rotate(180deg)}
 .card.lv-ex.open{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 24px -8px var(--neon)}
 .lv-ex.full:not(.open){opacity:.75}
@@ -518,7 +522,7 @@ function viewHoje(){
   const tw = ws.find(w=>w.date===d);
   let h='';
   const an=anniv(p,d);
-  if(an && an.left===0){ const mv=last?moved(p,last.kg):0; h+='<div class="msg"><span class="label">Aniversário da jornada</span><b style="font-family:var(--display);font-size:18px">Hoje você completa '+esc(annivLabel(an.months))+' de jornada.</b>'+(mv>0?'<span>Já são '+kg(mv)+' kg '+(isGain(p)?"a mais":"a menos")+' desde '+fmtD(p.startDate)+'.</span>':'')+'</div>'; }
+  if(an && an.left===0){ const mv=last?moved(p,last.kg):0; h+='<div class="msg"><span class="label">Aniversário do tratamento</span><b style="font-family:var(--display);font-size:18px">Hoje você completa '+esc(annivLabel(an.months))+' de tratamento.</b>'+(mv>0?'<span>Já são '+kg(mv)+' kg '+(isGain(p)?"a mais":"a menos")+' desde '+fmtD(p.startDate)+'.</span>':'')+'</div>'; }
   // check-in (today, or yesterday when it was left open)
   h+=lvBanner();
   h+=timeline(p,d)+'<div id="diary">'+checkinCard(p,d)+'</div>';
@@ -625,7 +629,7 @@ function reminders(p,d){
   else { const left=diffDays(d,addDays(lastE,every)); if(left<=3) r.push({tag:"Registros",title:"Fotos e medidas",when:left<=0?"hoje":inDays(left),level:left<=0?"warn":"",act:"go-corpo"}); }
   const lb=get("meta_backup"); if(weights().length>3 && (!lb || diffDays(lb.date,d)>=30)) r.push({tag:"Backup",title:"Fazer backup",when:lb?"último em "+fmtD(lb.date):"nunca feito",level:"warn",act:"go-perfil"});
   const an=anniv(p,d);
-  if(an && an.left>0 && an.left<=(an.months%12===0?7:3)) r.push({tag:"Jornada",title:annivLabel(an.months),when:fmtD(an.date)});
+  if(an && an.left>0 && an.left<=(an.months%12===0?7:3)) r.push({tag:"Aniversário",title:annivLabel(an.months)+" de tratamento",when:fmtD(an.date)});
   appts().forEach(a=>{
     if(a.done) return;
     if(a.date){ const left=diffDays(d,a.date); if(left>=0&&left<=7) r.push({tag:"Consulta",title:a.who,when:fmtD(a.date)+(a.time?" · "+a.time:""),level:left<=1?"warn":"",act:"go-consultas"}); }
@@ -912,7 +916,7 @@ async function drawShare(){
   // center stickers
   const cxp=W/2, cyp=stacked?top+(H-top-bottom)/2:top+(H-top-bottom)*0.82; let off=0;
   if(sh.stk.includes("kg")){ const wa=weightNear(A.date), wb=weightNear(B.date); if(wa&&wb){ const d=wb.kg-wa.kg; sticker(x,(d>0?"+":"−")+kg(Math.abs(d))+" kg",cxp,cyp,{size:story?70:62,bg:N,fg:"#111",rot:-5}); off=story?120:100; } }
-  if(sh.stk.includes("time")){ const m=Math.round(diffDays(A.date,B.date)/30.44); const t=m>=1?(m>=12?annivLabel(m):m+(m>1?" meses":" mês")):diffDays(A.date,B.date)+" dias"; if(story) sticker(x,t+" de jornada",pad,H-bottom/2,{size:36,bg:"rgba(255,255,255,.92)",fg:"#111",rot:-2,align:"left"}); else sticker(x,t+" de jornada",cxp,off?cyp-100:cyp,{size:36,bg:"rgba(255,255,255,.92)",fg:"#111",rot:4}); }
+  if(sh.stk.includes("time")){ const m=Math.round(diffDays(A.date,B.date)/30.44); const t=m>=1?(m>=12?annivLabel(m):m+(m>1?" meses":" mês")):diffDays(A.date,B.date)+" dias"; if(story) sticker(x,t+" de tratamento",pad,H-bottom/2,{size:36,bg:"rgba(255,255,255,.92)",fg:"#111",rot:-2,align:"left"}); else sticker(x,t+" de tratamento",cxp,off?cyp-100:cyp,{size:36,bg:"rgba(255,255,255,.92)",fg:"#111",rot:4}); }
   // logo
   const lx=W-pad, ly=H-bottom/2; x.font='700 40px Sora, Inter, sans-serif'; const tw=x.measureText("Jornada").width;
   x.fillStyle=N; x.beginPath(); x.arc(lx-tw-36,ly,22,0,Math.PI*2); x.fill(); x.fillStyle="#111"; x.font='800 26px Sora, Inter, sans-serif'; x.textAlign="center"; x.textBaseline="middle"; x.fillText("J",lx-tw-36,ly+1);
@@ -1204,7 +1208,7 @@ function viewLive(){ const s=S.ui.live; if(!s){ S.tab="treinos"; return viewTrei
   if(allDone) h+='<p><b>Tudo feito!</b> Finalize para salvar no histórico e no Diário.</p>';
   h+='<div class="row"><button class="'+(allDone?'primary':'')+'" data-act="lv-finish">'+(S.ui.lvEnd?'Toque de novo para finalizar':'Finalizar treino')+'</button><button class="ghost sm danger" data-act="lv-discard">'+(S.ui.lvDisc?'Toque de novo para descartar':'Descartar')+'</button></div></div>';
   s.items.forEach((it,i)=>{ const done=it.sets.filter(x=>x.done).length, open=L.open===i, act=c.i===i&&c.phase!=="ready", full=!it.skip&&nextSet(it)<0;
-    h+='<div class="card lv-ex'+(open?' open':'')+(full?' full':'')+(it.skip?' skipped':'')+'"><button class="lv-h" data-act="lv-toggle" data-i="'+i+'" aria-expanded="'+open+'"><span class="grow"><b>'+esc(it.name)+'</b><br><span class="small muted">'+(it.skip?'Pulado':done+' de '+it.sets.length+' séries'+(act?(c.phase==="set"?' · em série':' · descanso'):''))+'</span></span>'+(full?'<span class="mark on">'+ICON.check+'</span>':'')+'<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>';
+    h+='<div class="card lv-ex'+(open?' open':'')+(full?' full':'')+(it.skip?' skipped':'')+'"><div class="lv-hr">'+(it.skip?'':'<button class="lv-ck" data-act="lv-done" data-i="'+i+'" aria-pressed="'+full+'" aria-label="'+(full?'Desmarcar ':'Concluir ')+esc(it.name)+'">'+(full?ICON.check:'')+'</button>')+'<button class="lv-h" data-act="lv-toggle" data-i="'+i+'" aria-expanded="'+open+'"><span class="grow"><b>'+esc(it.name)+'</b><br><span class="small muted">'+(it.skip?'Pulado':done+' de '+it.sets.length+' séries'+(act?(c.phase==="set"?' · em série':' · descanso'):''))+'</span></span>'+'<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>';
     if(open){
       if(it.skip){ h+='<div><button class="sm" data-act="ss-skip" data-i="'+i+'">Desfazer pular</button></div></div>'; return; }
       if(it.last) h+='<p class="small muted">Último ('+fmtD(it.last.date)+'): '+esc(setsSummary(it.last.sets))+'</p>';
@@ -1235,6 +1239,10 @@ function lvFinish(){ readSess(); const s=S.ui.live, w=get("tr_"+s.wid), L=s.live
 const LV_ACT={
   "lv-start":el=>{ unlockAudio(); if(S.ui.live){ S.tab="live"; render(); window.scrollTo(0,0); return toast("Você já tem um treino em andamento."); } lvStart(el.dataset.id||S.ui.wid); },
   "lv-resume":()=>{ S.tab="live"; render(); window.scrollTo(0,0); },
+  "lv-done":el=>{ readSess(); const s=S.ui.live, L=s.live, i=Number(el.dataset.i), it=s.items[i], full=nextSet(it)<0;
+    if(full){ it.sets.forEach(st=>{ st.done=false; }); L.open=i; L.cur={i,j:0,phase:"ready"}; }
+    else { it.sets.forEach(st=>{ if(!st.done) st.done=true; }); const n=nextEx(s,i); if(L.cur.i===i||L.cur.phase==="ready"){ if(n>=0){ L.open=n; L.cur={i:n,j:nextSet(s.items[n]),phase:"ready"}; } else { L.open=null; L.cur={i:-1,phase:"ready"}; } } else if(L.open===i) L.open=null; toast(it.name+" concluído."); }
+    liveSave(); render(); },
   "lv-toggle":el=>{ readSess(); const L=S.ui.live.live, i=Number(el.dataset.i); L.open=L.open===i?null:i; liveSave(); render(); },
   "lv-startset":el=>{ unlockAudio(); readSess(); const s=S.ui.live, L=s.live, i=Number(el.dataset.i), j=nextSet(s.items[i]); if(j<0) return; L.cur={i,j,phase:"set",ts:Date.now()}; L.open=i; liveSave(); render(); wakeLock(); },
   "lv-endset":()=>{ readSess(); const s=S.ui.live, L=s.live, c=L.cur, it=s.items[c.i], st=it.sets[c.j]; st.done=true; st.sec=Math.round((Date.now()-c.ts)/1000); L.cur={i:c.i,j:c.j,phase:"rest",restEnd:Date.now()+(it.rest||60)*1000}; liveSave(); render(); },
